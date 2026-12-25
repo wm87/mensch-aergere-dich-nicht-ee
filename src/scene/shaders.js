@@ -14,6 +14,7 @@ const vec3 SUN = normalize(vec3(-0.62, 1.0, -0.2));
 // Weicher Schatten: zwölf Proben auf einer pro Pixel gedrehten Spirale
 float shadowAt(vec3 position, vec3 normal) {
     vec3 s = (uLight * vec4(position + normal * 0.035, 1.0)).xyz * 0.5 + 0.5;
+    s.z = min(s.z, 1.0);                   // hinter der Schattenkarte ist immer Licht
     float turn = 6.2832 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
     float light = 0.0;
     for (int i = 0; i < 12; i++) {

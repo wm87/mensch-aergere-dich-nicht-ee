@@ -1,13 +1,13 @@
 {
     "name": "Mensch ärgere Dich nicht",
     "short_name": "Mensch ärgere",
-    "description": "Der Brettspiel-Klassiker für 2 bis 4 Spieler oder gegen den Computer.",
+    "description": "Der Brettspiel-Klassiker in 3D für 1 bis 4 Spieler, auch gegen den Computer.",
     "lang": "de",
     "start_url": "./",
     "scope": "./",
     "display": "standalone",
-    "background_color": "#f5f7fa",
-    "theme_color": "#2c3e50",
+    "background_color": "#f2b211",
+    "theme_color": "#f2b211",
     "categories": ["games"],
     "icons": [
         { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },

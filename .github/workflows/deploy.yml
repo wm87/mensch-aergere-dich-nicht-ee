@@ -1,38 +1,46 @@
-name: Spiel veröffentlichen
+name: Testen und veröffentlichen
 
 on:
   push:
     branches: [main]
+  pull_request:
   # Erlaubt den Start von Hand über den Reiter "Actions"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# Immer nur eine Veröffentlichung gleichzeitig, eine laufende nicht abbrechen
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  test:
+    name: Regeln testen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test
+      - run: python3 tools/build_site.py "$GITHUB_SHA"
+
+  publish:
+    name: Auf GitHub Pages veröffentlichen
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Immer nur eine Veröffentlichung gleichzeitig, eine laufende nicht abbrechen
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Projekt holen
-        uses: actions/checkout@v4
-      - name: Prüfen und zusammenstellen
-        run: python3 scripts/build_site.py "$GITHUB_SHA"
-      - name: Pages vorbereiten
-        uses: actions/configure-pages@v5
-      - name: Dateien hochladen
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v4
+      - run: python3 tools/build_site.py "$GITHUB_SHA"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - name: Veröffentlichen
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v5

@@ -1,0 +1,32 @@
+/* Farben und Schrift. Die vier Lackfarben gelten auch für die 3D-Szene (gelesen in main.js). */
+:root {
+    --blue: #1f5fd0;
+    --red: #d8332a;
+    --yellow: #f2b211;
+    --green: #1f8a4c;
+
+    --ink: #17171a;
+    --ivory: #f8f5ed;
+    --muted: #67645c;
+    --line: #17171a1f;
+
+    /* DIN, die Schrift der Schilder: auf jedem Gerät in einer Fassung vorhanden, nichts wird geladen */
+    --font: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+
+    --radius: 1.1rem;
+    --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    --shadow: 0 0.5rem 1.6rem #0003;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Der ganze Raum trägt die Farbe des Spielers, der an der Reihe ist */
+body { --stage: var(--yellow); --on-stage: #fff; }
+body[data-turn="blue"] { --stage: var(--blue); }
+body[data-turn="red"] { --stage: var(--red); }
+body[data-turn="green"] { --stage: var(--green); }
+body[data-turn="yellow"] { --stage: var(--yellow); --on-stage: var(--ink); }
+
+[data-seat="blue"] { --seat: var(--blue); --on-seat: #fff; }
+[data-seat="red"] { --seat: var(--red); --on-seat: #fff; }
+[data-seat="yellow"] { --seat: var(--yellow); --on-seat: var(--ink); }
+[data-seat="green"] { --seat: var(--green); --on-seat: #fff; }

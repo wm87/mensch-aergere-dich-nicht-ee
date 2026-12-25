@@ -1,317 +1,105 @@
 <!DOCTYPE html>
 <html lang="de">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mensch ärgere Dich nicht - Offizielle Regeln</title>
-    <meta name="description"
-        content="Mensch ärgere Dich nicht kostenlos im Browser spielen: für 2 bis 4 Spieler oder gegen den Computer, ohne Anmeldung und auch offline.">
-    <meta name="theme-color" content="#2c3e50">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Mensch ärgere Dich nicht</title>
+    <meta name="description" content="Der Brettspiel-Klassiker in 3D für 1 bis 4 Spieler, auch gegen den Computer. Kostenlos, ohne Anmeldung, ohne Werbung und offline spielbar.">
+    <meta name="theme-color" content="#f2b211">
     <meta property="og:title" content="Mensch ärgere Dich nicht">
-    <meta property="og:description" content="Der Brettspiel-Klassiker für 2 bis 4 Spieler oder gegen den Computer. Kostenlos und ohne Anmeldung.">
+    <meta property="og:description" content="Der Brettspiel-Klassiker in 3D. Sofort im Browser spielen, kostenlos und ohne Anmeldung.">
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="de_DE">
     <meta property="og:url" content="https://wm87.github.io/mensch-aergere-dich-nicht-ee/">
-    <meta property="og:image" content="https://wm87.github.io/mensch-aergere-dich-nicht-ee/assets/icon-512.png">
+    <meta property="og:image" content="https://wm87.github.io/mensch-aergere-dich-nicht-ee/assets/social.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-    <link rel="stylesheet" href="css/icons.css">
-    <link rel="stylesheet" href="css/main.css">
-    <link rel="stylesheet" href="css/board.css">
-    <link rel="stylesheet" href="css/dice.css">
-    <link rel="stylesheet" href="css/accordions.css">
-    <link rel="stylesheet" href="css/dialogs.css">
-    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="apple-touch-icon" href="assets/icon-180.png">
+    <link rel="stylesheet" href="src/styles/tokens.css">
+    <link rel="stylesheet" href="src/styles/base.css">
+    <link rel="stylesheet" href="src/styles/start.css">
+    <link rel="stylesheet" href="src/styles/game.css">
+    <link rel="stylesheet" href="src/styles/sheets.css">
+    <script type="module" src="src/main.js"></script>
 </head>
+<body data-screen="start" data-turn="yellow">
+    <canvas id="stage" aria-hidden="true"></canvas>
 
-<body>
-    <div class="game-container">
-        <header>
-            <h1><i class="fas fa-dice"></i> Mensch ärgere Dich nicht</h1>
-            <div class="subtitle">Das klassische Brettspiel - Offizielle Regeln</div>
-            <div class="subtitle">Für 2-4 Spieler</div>
-        </header>
-
-        <!-- Spielerauswahl -->
-        <div id="player-selection" class="player-selection">
-            <h3><i class="fas fa-users"></i> Spiel einrichten</h3>
-            <div class="player-count-selector">
-                <button class="player-count-btn" data-count="2">
-                    <i class="fas fa-user-friends"></i> 2 Spieler
-                </button>
-                <button class="player-count-btn" data-count="3">
-                    <i class="fas fa-user-friends"></i> 3 Spieler
-                </button>
-                <button class="player-count-btn selected" data-count="4">
-                    <i class="fas fa-users"></i> 4 Spieler
-                </button>
-            </div>
-            <div class="player-names">
-                <div class="player-slot">
-                    <input type="text" id="player1-name" class="player-name-input" placeholder="Spieler 1 Name"
-                        aria-label="Name von Spieler 1" maxlength="20">
-                    <button type="button" class="player-type-btn"></button>
-                </div>
-                <div class="player-slot">
-                    <input type="text" id="player2-name" class="player-name-input" placeholder="Spieler 2 Name"
-                        aria-label="Name von Spieler 2" maxlength="20">
-                    <button type="button" class="player-type-btn"></button>
-                </div>
-                <div class="player-slot">
-                    <input type="text" id="player3-name" class="player-name-input" placeholder="Spieler 3 Name"
-                        aria-label="Name von Spieler 3" maxlength="20">
-                    <button type="button" class="player-type-btn"></button>
-                </div>
-                <div class="player-slot">
-                    <input type="text" id="player4-name" class="player-name-input" placeholder="Spieler 4 Name"
-                        aria-label="Name von Spieler 4" maxlength="20">
-                    <button type="button" class="player-type-btn"></button>
-                </div>
-            </div>
-            <p class="player-hint">
-                <i class="fas fa-user"></i> Mensch oder <i class="fas fa-robot"></i> Computer: zum Wechseln antippen
-            </p>
-            <div class="setup-actions">
-                <button type="button" id="resume-btn" data-action="resume" hidden>
-                    <i class="fas fa-history"></i> Letztes Spiel fortsetzen
-                </button>
-                <button id="start-game-btn">
-                    <i class="fas fa-play-circle"></i> Spiel starten
-                </button>
-                <button type="button" class="setup-rules-btn" data-action="rules">
-                    <i class="fas fa-book-open"></i> Regeln
-                </button>
-            </div>
-        </div>
-
-        <!-- Hauptspielbereich (wird später angezeigt) -->
-        <div class="main-layout" style="display: none;">
-            <!-- Linke Spalte: Spielfeld und Startphase -->
-            <div class="game-column">
-                <!-- Startphase -->
-                <div id="start-phase" class="start-phase">
-                    <h3><i class="fas fa-flag-checkered"></i> Startphase - Spielreihenfolge bestimmen</h3>
-                    <p>Jede*r Spieler*in würfelt einmal. Die höchste Augenzahl beginnt.</p>
-                    <div id="start-dice-container"></div>
-                    <button id="start-roll-btn" style="margin-top: 20px;">
-                        <i class="fas fa-dice"></i> Für Startreihenfolge würfeln
-                    </button>
-                </div>
-
-                <!-- Spielbrett -->
-                <div class="game-board-container">
-                    <div class="game-board">
-                        <svg id="game-board" width="100%" height="100%" viewBox="0 0 11 11"
-                            preserveAspectRatio="xMidYMid meet">
-                            <!-- Spielfeld wird dynamisch erzeugt -->
-                        </svg>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Rechte Spalte: Akkordeons -->
-            <div class="accordions-column">
-                <!-- Akkordeon 1: Spielsteuerung -->
-                <div class="accordion-container" id="controls-accordion">
-                    <div class="accordion-header" id="controls-header">
-                        <span><i class="fas fa-gamepad"></i> Spielsteuerung</span>
-                        <i class="fas fa-chevron-down accordion-icon"></i>
-                    </div>
-                    <div class="accordion-content" id="controls-content">
-                        <div class="game-controls-content">
-                            <div class="dice-container">
-                                <div id="dice-3d" class="dice-3d">
-                                    <!-- 3D-Würfel wird dynamisch erzeugt -->
-                                </div>
-                                <button id="roll-btn" disabled>
-                                    <i class="fas fa-dice"></i> Würfeln
-                                </button>
-                            </div>
-                            <div id="roll-counter" class="roll-counter"></div>
-                            <!-- Nur in der kompakten Ansicht sichtbar -->
-                            <div class="quick-actions">
-                                <button type="button" class="quick-action-btn" data-history="undo"
-                                    aria-label="Zug rückgängig" title="Zug rückgängig" disabled>
-                                    <i class="fas fa-undo"></i>
-                                </button>
-                                <button type="button" class="quick-action-btn" data-history="redo"
-                                    aria-label="Zug wiederholen" title="Zug wiederholen" disabled>
-                                    <i class="fas fa-redo"></i>
-                                </button>
-                                <button type="button" class="quick-action-btn game-menu-btn"
-                                    popovertarget="game-menu" aria-label="Spielmenü" title="Spielmenü">
-                                    <i class="fas fa-bars"></i>
-                                </button>
-                            </div>
-                            <div id="game-status" class="game-status" role="status">
-                                Regel 1: Bitte würfeln um die Startreihenfolge zu bestimmen
-                            </div>
-                            <div class="player-info" id="player-info">
-                                <!-- Spieler werden dynamisch erzeugt -->
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Akkordeon 2: Spieloptionen (zusammengeführt aus Spielstand und Verlauf) -->
-                <div class="accordion-container" id="options-accordion">
-                    <div class="accordion-header" id="options-header">
-                        <span><i class="fas fa-cogs"></i> Spieloptionen</span>
-                        <i class="fas fa-chevron-down accordion-icon"></i>
-                    </div>
-                    <div class="accordion-content" id="options-content">
-                        <div class="game-options-content">
-                            <button data-action="restart">
-                                <i class="fas fa-sync"></i> Spiel neustarten
-                            </button>
-                            <button type="button" data-action="sound"></button>
-                            <div class="button-row">
-                                <button data-action="save">
-                                    <i class="fas fa-save"></i> Spiel speichern
-                                </button>
-                                <button data-action="load">
-                                    <i class="fas fa-folder-open"></i> Spiel laden
-                                </button>
-                            </div>
-                            <div class="button-row history-row">
-                                <button id="undo-btn" data-history="undo" disabled>
-                                    <i class="fas fa-step-backward"></i> Zug rückgängig
-                                </button>
-                                <button id="redo-btn" data-history="redo" disabled>
-                                    <i class="fas fa-step-forward"></i> Zug wiederholen
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Akkordeon 3: Statistik -->
-                <div class="accordion-container" id="stats-accordion">
-                    <div class="accordion-header" id="stats-header">
-                        <span><i class="fas fa-chart-bar"></i> Spielstatistik</span>
-                        <i class="fas fa-chevron-down accordion-icon"></i>
-                    </div>
-                    <div class="accordion-content" id="statistics-content">
-                        <!-- Statistik wird dynamisch eingefügt -->
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Spielregeln -->
-        <div class="rules-section" id="rules-section">
-            <div class="rules-header">
-                <h2><i class="fas fa-book-open"></i> Offizielle Spielregeln</h2>
-                <p>Alle Regeln im Überblick - Klicken Sie auf eine Regel um Details zu sehen</p>
-            </div>
-
-            <!-- Nur im Dialog der kompakten Ansicht sichtbar -->
-            <div class="rule-nav" id="rule-nav" role="group" aria-label="Regel wählen"></div>
-
-            <div class="rules-accordion" id="rules-accordion">
-                <!-- Regeln werden dynamisch eingefügt -->
-            </div>
-
-            <div class="rules-source">
-                <p>Regeln gemäß: <a href="https://www.asta.uni-bremen.de/spielregelnturnier/" target="_blank"
-                        rel="noopener noreferrer">https://www.asta.uni-bremen.de/spielregelnturnier/</a></p>
-            </div>
-        </div>
-
-        <!-- Footer -->
-        <footer class="footer">
-            <div class="footer-content">
-                <h3><i class="fas fa-dice"></i> Mensch ärgere Dich nicht</h3>
-                <p>Das klassische Brettspiel in digitaler Form</p>
-                <p>Entwickelt für beste Spielerfahrung mit allen offiziellen Regeln</p>
-
-                <div class="footer-links">
-                    <a href="#rules-section" class="footer-link">
-                        <i class="fas fa-book"></i> Spielregeln
-                    </a>
-                    <button type="button" class="footer-link" id="install-btn" hidden>
-                        <i class="fas fa-download"></i> App installieren
-                    </button>
-                </div>
-
-                <div class="copyright">
-                    <p>&copy; 2026 Mensch ärgere Dich nicht</p>
-                </div>
-            </div>
-        </footer>
-    </div>
-
-    <!-- Spielmenü der kompakten Ansicht -->
-    <div id="game-menu" class="game-menu" popover aria-label="Spielmenü">
-        <button type="button" data-action="save" popovertarget="game-menu" popovertargetaction="hide">
-            <i class="fas fa-save"></i> Spiel speichern
-        </button>
-        <button type="button" data-action="load" popovertarget="game-menu" popovertargetaction="hide">
-            <i class="fas fa-folder-open"></i> Spiel laden
-        </button>
-        <button type="button" data-action="stats" popovertarget="game-menu" popovertargetaction="hide">
-            <i class="fas fa-chart-bar"></i> Statistik
-        </button>
-        <button type="button" data-action="rules" popovertarget="game-menu" popovertargetaction="hide">
-            <i class="fas fa-book-open"></i> Spielregeln
-        </button>
-        <button type="button" data-action="sound"></button>
-        <button type="button" data-action="restart" popovertarget="game-menu" popovertargetaction="hide">
-            <i class="fas fa-sync"></i> Neustart
-        </button>
-    </div>
-
-    <!-- Statistik und Regeln der kompakten Ansicht -->
-    <dialog id="info-dialog" class="info-dialog">
-        <div class="info-dialog-header">
-            <h2 id="info-dialog-title"></h2>
-            <div class="info-dialog-tabs">
-                <button type="button" data-stats-tab="game">Dieses Spiel</button>
-                <button type="button" data-stats-tab="total">Gesamt</button>
-            </div>
-            <form method="dialog">
-                <button class="dialog-close" aria-label="Schließen"><i class="fas fa-times"></i></button>
-            </form>
-        </div>
-        <div id="info-dialog-body" class="info-dialog-body"></div>
-    </dialog>
-
-    <!-- Siegerehrung -->
-    <dialog id="win-dialog" class="win-dialog" aria-labelledby="win-title">
-        <form method="dialog">
-            <button class="dialog-close" aria-label="Schließen"><i class="fas fa-times"></i></button>
+    <main class="poster" id="start">
+        <h1 class="headline"><span>Mensch</span> <span>ärgere Dich</span> <span>nicht</span></h1>
+        <div class="slot" aria-hidden="true"></div>
+        <form class="panel" id="setup">
+            <div class="seats" id="seats"></div>
+            <button class="button primary" type="submit"><svg><use href="#i-play"/></svg>Spiel starten</button>
         </form>
-        <i class="fas fa-trophy win-trophy"></i>
-        <h2 id="win-title"></h2>
-        <ol id="win-ranking" class="win-ranking"></ol>
-        <p id="win-summary" class="win-summary"></p>
-        <div class="win-actions">
-            <button type="button" data-action="rematch" autofocus><i class="fas fa-sync"></i> Revanche</button>
-            <button type="button" data-action="new-game"><i class="fas fa-users"></i> Neue Runde</button>
+        <nav class="links" id="start-links" aria-label="Weitere Funktionen"></nav>
+    </main>
+
+    <main class="table" id="game" hidden>
+        <div class="status" role="status">
+            <strong id="status-title"></strong>
+            <span id="status-hint"></span>
         </div>
+        <section class="plate" data-seat="blue"></section>
+        <section class="plate" data-seat="red"></section>
+        <section class="plate" data-seat="yellow"></section>
+        <section class="plate" data-seat="green"></section>
+        <div class="slot" aria-hidden="true"></div>
+        <div class="dock">
+            <button class="button round" id="undo" type="button" aria-label="Zug zurücknehmen"><svg><use href="#i-undo"/></svg></button>
+            <button class="button round" id="redo" type="button" aria-label="Zug wiederholen"><svg><use href="#i-redo"/></svg></button>
+            <button class="button roll" id="roll" type="button"><span id="roll-label">Würfeln</span><span class="throws" id="throws" aria-hidden="true"></span></button>
+            <button class="button round" id="menu" type="button" aria-label="Menü"><svg><use href="#i-menu"/></svg></button>
+        </div>
+        <div id="choices" aria-label="Spielbare Figuren" role="group"></div>
+    </main>
+
+    <main class="poster" id="win" hidden>
+        <h2 class="headline" id="win-title"></h2>
+        <div class="slot" aria-hidden="true"></div>
+        <div class="panel">
+            <ol class="ranking" id="ranking"></ol>
+            <button class="button primary" id="rematch" type="button"><svg><use href="#i-restart"/></svg>Revanche</button>
+        </div>
+        <nav class="links" id="win-links" aria-label="Weitere Funktionen"></nav>
+    </main>
+
+    <dialog id="sheet" aria-labelledby="sheet-title">
+        <header>
+            <h2 id="sheet-title"></h2>
+            <button class="button round" id="sheet-close" type="button" aria-label="Schließen"><svg><use href="#i-close"/></svg></button>
+        </header>
+        <div id="sheet-body"></div>
     </dialog>
+    <div id="toast" role="alert" popover="manual"></div>
 
-    <!-- Spielstand-Dialog -->
-    <div id="save-dialog" class="save-dialog">
-        <div class="save-dialog-content">
-            <h3 id="dialog-title"><i class="fas fa-save"></i> Spielstand speichern</h3>
-            <div id="save-slots-container">
-                <!-- Save-Slots werden dynamisch erzeugt -->
-            </div>
-            <div class="save-dialog-actions">
-                <button id="save-cancel-btn">Abbrechen</button>
-                <button id="dialog-action-btn">Speichern</button>
-            </div>
-        </div>
-    </div>
+    <noscript><p class="noscript">Zum Spielen bitte JavaScript einschalten.</p></noscript>
 
-    <!-- Loading Spinner -->
-    <div class="loading-spinner" id="loading-spinner">
-        <div class="spinner"></div>
-    </div>
-
-    <script type="module" src="js/main.js"></script>
+    <svg hidden>
+        <symbol id="i-pawn" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1.5a4.7 4.7 0 0 0-2.6 8.6c-.4 3.8-1.6 6-3.6 7.6-.9.7-1.4 1.6-1.4 2.6 0 1.4 3.2 2.2 7.6 2.2s7.6-.8 7.6-2.2c0-1-.5-1.9-1.4-2.6-2-1.6-3.2-3.8-3.6-7.6A4.7 4.7 0 0 0 12 1.5Z"/></symbol>
+        <symbol id="i-human" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c.5-4.7 3.6-7.5 8-7.5s7.5 2.8 8 7.5"/></symbol>
+        <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v2M15 13v2M1.5 12.5v3M22.5 12.5v3"/><circle cx="12" cy="3" r="1"/></symbol>
+        <symbol id="i-empty" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12.5-7.5Z"/></symbol>
+        <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4.5 10H14a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+        <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M19.5 10H10a5.5 5.5 0 0 0 0 11h3"/></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+        <symbol id="i-restart" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6.5 10v10h11V10"/></symbol>
+        <symbol id="i-rules" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5Zm0 0v14"/></symbol>
+        <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></symbol>
+        <symbol id="i-saves" viewBox="0 0 24 24"><path d="M4 4h13l3 3v13H4ZM8 4v5h7V4M7.5 20v-6h9v6"/></symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4.5V5L8 9.5ZM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol>
+        <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4.5V5L8 9.5ZM17 9.5l5 5M22 9.5l-5 5"/></symbol>
+        <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M4 20h16"/></symbol>
+        <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M4 15v5h16v-5"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    </svg>
 </body>
-
 </html>

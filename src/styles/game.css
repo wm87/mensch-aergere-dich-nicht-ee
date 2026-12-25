@@ -1,0 +1,151 @@
+/* Spieltisch: Jede Namenstafel steht an der Ecke, in der die Figuren dieses Spielers warten */
+.table {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template:
+        "blue status red" auto
+        "slot slot slot" minmax(0, 1fr)
+        "green dock yellow" auto / minmax(9rem, 15rem) minmax(0, 1fr) minmax(9rem, 15rem);
+    gap: 0.6rem;
+    padding: calc(1rem + env(safe-area-inset-top)) calc(var(--edge) + 0.4rem) calc(1rem + env(safe-area-inset-bottom));
+    pointer-events: none;
+}
+.table > * { pointer-events: auto; }
+.table .slot { grid-area: slot; pointer-events: none; }
+
+/* ---------- Ansage ---------- */
+.status { grid-area: status; display: grid; justify-items: center; align-content: start; text-align: center; }
+.status strong {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(1.9rem, 5.4vh, 3.4rem);
+    font-weight: 700;
+    font-stretch: 75%;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.status span { font-size: clamp(1rem, 2.3vh, 1.3rem); }
+.rule-link {
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.55rem;
+    border: 1.5px solid currentColor;
+    border-radius: 1rem;
+    background: none;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+.rule-link:hover { color: var(--stage); background: var(--on-stage); }
+
+/* ---------- Namenstafeln ---------- */
+.plate {
+    display: grid;
+    grid-template: "pawn name" auto "pawn goals" auto / auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.6rem;
+    padding: 0.55rem 0.9rem 0.6rem 0.6rem;
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--ivory);
+    transition: color 0.2s, background-color 0.2s;
+}
+.plate[data-seat="blue"] { grid-area: blue; align-self: start; }
+.plate[data-seat="red"] { grid-area: red; align-self: start; }
+.plate[data-seat="yellow"] { grid-area: yellow; align-self: end; }
+.plate[data-seat="green"] { grid-area: green; align-self: end; }
+.plate.active { color: var(--ivory); background: var(--ink); }
+.plate svg { grid-area: pawn; width: 2.3rem; height: 2.3rem; color: var(--seat); }
+.plate strong { grid-area: name; overflow: hidden; font-size: 1.15rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.opening { grid-area: goals; font-size: 0.95rem; line-height: 1.15; }
+
+.goals { grid-area: goals; display: flex; gap: 0.3rem; padding-block: 0.15rem; }
+.goals i { width: 0.8rem; height: 0.8rem; border: 2px solid currentColor; border-radius: 50%; opacity: 0.4; }
+.goals .filled { border-color: var(--seat); background: var(--seat); opacity: 1; }
+
+/* ---------- Bedienleiste ---------- */
+.dock { grid-area: dock; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.dock .round { width: 3.4rem; min-height: 3.4rem; }
+.dock .roll {
+    flex-direction: column;
+    gap: 0.25rem;
+    width: min(16rem, 100%);
+    min-height: 3.9rem;
+    color: var(--ivory);
+    background: var(--ink);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+}
+.dock .roll:hover { background: #34343a; }
+.dock .roll[aria-disabled="true"] { background: var(--ink); opacity: 0.6; font-size: 1.1rem; font-weight: 600; }
+.throws { display: flex; gap: 0.35rem; }
+.throws:empty { display: none; }
+.throws i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; }
+
+/* Unsichtbare Knöpfe über den spielbaren Figuren: Tastatur und Screenreader nutzen sie, Klicks fängt die Bühne */
+#choices { position: absolute; inset: 0; pointer-events: none; }
+#choices button { position: absolute; top: 0; left: 0; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: none; }
+
+/* ---------- Hochkant ---------- */
+@media (max-aspect-ratio: 1) {
+    .table {
+        grid-template:
+            "status status" auto
+            "blue red" auto
+            "slot slot" minmax(0, 1fr)
+            "green yellow" auto
+            "dock dock" auto / minmax(0, 1fr) minmax(0, 1fr);
+        max-width: 48rem;
+        margin-inline: auto;
+        padding: calc(0.6rem + env(safe-area-inset-top)) var(--edge) calc(0.75rem + env(safe-area-inset-bottom));
+    }
+    .table .slot { margin-inline: calc(-0.4 * var(--edge)); }
+    .status strong { font-size: clamp(1.5rem, 4.8vh, 3.2rem); }
+    .dock .roll { flex: 1; }
+}
+
+@media (max-aspect-ratio: 1) and (max-height: 700px) {
+    .table { gap: 0.4rem; padding-block: 0.4rem 0.5rem; }
+    .dock .round { width: 3rem; min-height: 3rem; }
+    .dock .roll { min-height: 3.2rem; }
+}
+
+@media (max-aspect-ratio: 1) and (max-width: 480px) {
+    .plate { padding: 0.35rem 0.6rem 0.35rem 0.4rem; column-gap: 0.4rem; }
+    .plate svg { width: 1.8rem; height: 1.8rem; }
+    .plate strong { font-size: 1.05rem; }
+    .goals { padding-block: 0; }
+    .goals i { width: 0.7rem; height: 0.7rem; }
+}
+
+@media (max-width: 340px) {
+    .plate { padding-right: 0.3rem; column-gap: 0.3rem; }
+    .plate strong { font-size: 0.95rem; }
+}
+
+/* ---------- Handy quer: Das Brett bekommt die volle Höhe ---------- */
+@media (min-aspect-ratio: 1) and (max-height: 480px) {
+    .table {
+        grid-template:
+            "blue slot red" auto
+            "status slot dock" minmax(0, 1fr)
+            "green slot yellow" auto / minmax(8.7rem, 1fr) minmax(0, 118vh) minmax(8.7rem, 1fr);
+        gap: 0.4rem;
+        padding: 0.5rem var(--edge);
+    }
+    .plate { padding: 0.25rem 0.6rem 0.25rem 0.35rem; column-gap: 0.4rem; }
+    .plate svg { width: 1.6rem; height: 1.6rem; }
+    .plate strong { font-size: 0.92rem; }
+    .goals { padding-block: 0; }
+    .goals i { width: 0.6rem; height: 0.6rem; }
+    .status { align-content: center; justify-items: start; text-align: left; }
+    .status strong { font-size: clamp(1.15rem, 6vh, 1.7rem); white-space: normal; }
+    .status span { font-size: 0.9rem; line-height: 1.25; }
+    .rule-link { display: block; margin: 0.25rem 0 0; }
+    .dock { flex-wrap: wrap; align-content: center; gap: 0.35rem; }
+    .dock .roll { order: -1; width: 100%; min-height: min(4rem, 20vh); font-size: 1.3rem; }
+    .dock .roll[aria-disabled="true"] { font-size: 0.95rem; }
+    .dock .round { flex: 1; width: auto; min-height: 2.6rem; }
+}

@@ -1,3 +1,5 @@
+import { escapeHtml } from './utils.js';
+
 export class Statistics {
     constructor(game) {
         this.game = game;
@@ -132,7 +134,7 @@ export class Statistics {
                 <div class="leaderboard-item ${leaderClass}">
                     <div class="leaderboard-rank">${item.rank}.</div>
                     <div class="leaderboard-name" style="color: ${item.player.color}">
-                        ${item.player.name}
+                        ${escapeHtml(item.player.name)}
                         ${isLeader ? '<i class="fas fa-crown"></i>' : ''}
                     </div>
                     <div class="leaderboard-stats">
@@ -268,10 +270,14 @@ export class Statistics {
                     totalRolls: Number(stats.totalRolls) || 0,
                     totalMoves: Number(stats.totalMoves) || 0,
                     gamesPlayed: Number(stats.gamesPlayed) || 0,
-                    winners: Array.isArray(stats.winners) ? stats.winners : [],
-                    gameTimes: Array.isArray(stats.gameTimes) ? stats.gameTimes : [],
+                    winners: Array.isArray(stats.winners)
+                        ? stats.winners.map(({ name, wins }) => ({ name: String(name), wins: Number(wins) || 0 }))
+                        : [],
+                    gameTimes: Array.isArray(stats.gameTimes) ? stats.gameTimes.map(Number).filter(Boolean) : [],
                     totalGameTime: Number(stats.totalGameTime) || 0,
-                    fastestWin: stats.fastestWin || null,
+                    fastestWin: stats.fastestWin
+                        ? { name: String(stats.fastestWin.name), time: Number(stats.fastestWin.time) || 0 }
+                        : null,
                     longestGame: Number(stats.longestGame) || 0
                 };
             }
@@ -479,7 +485,7 @@ export class Statistics {
         if (globalStats.winners && globalStats.winners.length > 0) {
             winnersHtml = globalStats.winners.slice(0, 5).map(winner =>
                 `<div class="winner-history-item">
-                    <span class="winner-name">${winner.name}</span>
+                    <span class="winner-name">${escapeHtml(winner.name)}</span>
                     <span class="winner-count">${winner.wins} Sieg${winner.wins !== 1 ? 'e' : ''}</span>
                  </div>`
             ).join('');
@@ -504,7 +510,7 @@ export class Statistics {
         content.innerHTML = `
             <div class="statistics-content">
 
-                <div class="stat-card">
+                <div class="stat-card" data-stats-group="game">
                     <h4><i class="fas fa-clock"></i> Zeitstatistik</h4>
                     <div class="stat-value">${this.getFormattedGameTime()}</div>
                     <div class="stat-details">
@@ -516,7 +522,7 @@ export class Statistics {
                                 <small>Schnellster Sieg:</small>
                                 ${globalStats.fastestWin ?
                 `<strong>${Math.floor(globalStats.fastestWin.time / 60)}:${(globalStats.fastestWin.time % 60).toString().padStart(2, '0')}</strong><br>
-                                    <small>(${globalStats.fastestWin.name})</small>` :
+                                    <small>(${escapeHtml(globalStats.fastestWin.name)})</small>` :
                 '<small>Noch kein Rekord</small>'}
                             </div>
                             <div class="time-stat">
@@ -527,10 +533,10 @@ export class Statistics {
                     </div>
                 </div>
 
-                <div class="stat-card">
+                <div class="stat-card" data-stats-group="lead">
                     <h4><i class="fas fa-crown"></i> Aktuelle Führung</h4>
                     <div class="stat-value" style="color: ${leader ? leader.player.color : '#2c3e50'}">
-                        ${leader ? leader.player.name : '-'}
+                        ${leader ? escapeHtml(leader.player.name) : '-'}
                     </div>
                     <div class="stat-details">
                         ${leader ? `
@@ -550,7 +556,7 @@ export class Statistics {
                     </div>
                 </div>
 
-                <div class="stat-card full-width">
+                <div class="stat-card full-width" data-stats-group="game">
                     <h4><i class="fas fa-list-ol"></i> Spielstand</h4>
                     <div class="leaderboard-container">
                         ${this.getLeaderboardHtml(leaderboard)}
@@ -559,7 +565,7 @@ export class Statistics {
                 
                 
                 
-                <div class="stat-card">
+                <div class="stat-card" data-stats-group="game">
                     <h4><i class="fas fa-trophy"></i> Erfolge</h4>
                     <div class="stat-value">${achievements.length}</div>
                     <div class="achievements-list">
@@ -567,7 +573,7 @@ export class Statistics {
                     </div>
                 </div>
                 
-                <div class="stat-card">
+                <div class="stat-card" data-stats-group="total">
                     <h4><i class="fas fa-chart-line"></i> Leistungsübersicht</h4>
                     <div class="stat-grid">
                         <div class="stat-item">
@@ -591,7 +597,7 @@ export class Statistics {
                 
 
                 
-                <div class="stat-card full-width">
+                <div class="stat-card full-width" data-stats-group="total">
                     <h4><i class="fas fa-history"></i> Gewinnerhistorie</h4>
                     <div class="winners-history">
                         ${winnersHtml}
@@ -599,7 +605,7 @@ export class Statistics {
                 </div>
             </div>
             
-            <div class="statistics-actions">
+            <div class="statistics-actions" data-stats-group="total">
                 <button id="export-stats-btn" class="btn-secondary">
                     <i class="fas fa-download"></i> Exportieren
                 </button>

@@ -5,12 +5,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mensch ärgere Dich nicht - Offizielle Regeln</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+    <meta name="description"
+        content="Mensch ärgere Dich nicht kostenlos im Browser spielen: für 2 bis 4 Spieler oder gegen den Computer, ohne Anmeldung und auch offline.">
+    <meta name="theme-color" content="#2c3e50">
+    <meta property="og:title" content="Mensch ärgere Dich nicht">
+    <meta property="og:description" content="Der Brettspiel-Klassiker für 2 bis 4 Spieler oder gegen den Computer. Kostenlos und ohne Anmeldung.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://wm87.github.io/mensch-aergere-dich-nicht-ee/">
+    <meta property="og:image" content="https://wm87.github.io/mensch-aergere-dich-nicht-ee/assets/icon-512.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/icons.css">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/board.css">
     <link rel="stylesheet" href="css/dice.css">
     <link rel="stylesheet" href="css/accordions.css">
+    <link rel="stylesheet" href="css/dialogs.css">
     <link rel="stylesheet" href="css/responsive.css">
 </head>
 
@@ -37,18 +48,41 @@
                 </button>
             </div>
             <div class="player-names">
-                <input type="text" id="player1-name" class="player-name-input" placeholder="Spieler 1 Name"
-                    value="Spieler 1 (Blau)">
-                <input type="text" id="player2-name" class="player-name-input" placeholder="Spieler 2 Name"
-                    value="Spieler 2 (Rot)">
-                <input type="text" id="player3-name" class="player-name-input" placeholder="Spieler 3 Name"
-                    value="Spieler 3 (Gelb)">
-                <input type="text" id="player4-name" class="player-name-input" placeholder="Spieler 4 Name"
-                    value="Spieler 4 (Grün)">
+                <div class="player-slot">
+                    <input type="text" id="player1-name" class="player-name-input" placeholder="Spieler 1 Name"
+                        aria-label="Name von Spieler 1" maxlength="20">
+                    <button type="button" class="player-type-btn"></button>
+                </div>
+                <div class="player-slot">
+                    <input type="text" id="player2-name" class="player-name-input" placeholder="Spieler 2 Name"
+                        aria-label="Name von Spieler 2" maxlength="20">
+                    <button type="button" class="player-type-btn"></button>
+                </div>
+                <div class="player-slot">
+                    <input type="text" id="player3-name" class="player-name-input" placeholder="Spieler 3 Name"
+                        aria-label="Name von Spieler 3" maxlength="20">
+                    <button type="button" class="player-type-btn"></button>
+                </div>
+                <div class="player-slot">
+                    <input type="text" id="player4-name" class="player-name-input" placeholder="Spieler 4 Name"
+                        aria-label="Name von Spieler 4" maxlength="20">
+                    <button type="button" class="player-type-btn"></button>
+                </div>
             </div>
-            <button id="start-game-btn">
-                <i class="fas fa-play-circle"></i> Spiel starten
-            </button>
+            <p class="player-hint">
+                <i class="fas fa-user"></i> Mensch oder <i class="fas fa-robot"></i> Computer: zum Wechseln antippen
+            </p>
+            <div class="setup-actions">
+                <button type="button" id="resume-btn" data-action="resume" hidden>
+                    <i class="fas fa-history"></i> Letztes Spiel fortsetzen
+                </button>
+                <button id="start-game-btn">
+                    <i class="fas fa-play-circle"></i> Spiel starten
+                </button>
+                <button type="button" class="setup-rules-btn" data-action="rules">
+                    <i class="fas fa-book-open"></i> Regeln
+                </button>
+            </div>
         </div>
 
         <!-- Hauptspielbereich (wird später angezeigt) -->
@@ -95,7 +129,22 @@
                                 </button>
                             </div>
                             <div id="roll-counter" class="roll-counter"></div>
-                            <div id="game-status" class="game-status">
+                            <!-- Nur in der kompakten Ansicht sichtbar -->
+                            <div class="quick-actions">
+                                <button type="button" class="quick-action-btn" data-history="undo"
+                                    aria-label="Zug rückgängig" title="Zug rückgängig" disabled>
+                                    <i class="fas fa-undo"></i>
+                                </button>
+                                <button type="button" class="quick-action-btn" data-history="redo"
+                                    aria-label="Zug wiederholen" title="Zug wiederholen" disabled>
+                                    <i class="fas fa-redo"></i>
+                                </button>
+                                <button type="button" class="quick-action-btn game-menu-btn"
+                                    popovertarget="game-menu" aria-label="Spielmenü" title="Spielmenü">
+                                    <i class="fas fa-bars"></i>
+                                </button>
+                            </div>
+                            <div id="game-status" class="game-status" role="status">
                                 Regel 1: Bitte würfeln um die Startreihenfolge zu bestimmen
                             </div>
                             <div class="player-info" id="player-info">
@@ -113,22 +162,23 @@
                     </div>
                     <div class="accordion-content" id="options-content">
                         <div class="game-options-content">
-                            <button id="restart-btn">
-                                <i class="fas fa-redo"></i> Spiel neustarten
+                            <button data-action="restart">
+                                <i class="fas fa-sync"></i> Spiel neustarten
                             </button>
+                            <button type="button" data-action="sound"></button>
                             <div class="button-row">
-                                <button id="save-game-btn">
+                                <button data-action="save">
                                     <i class="fas fa-save"></i> Spiel speichern
                                 </button>
-                                <button id="load-game-btn">
+                                <button data-action="load">
                                     <i class="fas fa-folder-open"></i> Spiel laden
                                 </button>
                             </div>
-                            <div class="button-row">
-                                <button id="undo-btn" disabled>
+                            <div class="button-row history-row">
+                                <button id="undo-btn" data-history="undo" disabled>
                                     <i class="fas fa-step-backward"></i> Zug rückgängig
                                 </button>
-                                <button id="redo-btn" disabled>
+                                <button id="redo-btn" data-history="redo" disabled>
                                     <i class="fas fa-step-forward"></i> Zug wiederholen
                                 </button>
                             </div>
@@ -156,6 +206,9 @@
                 <p>Alle Regeln im Überblick - Klicken Sie auf eine Regel um Details zu sehen</p>
             </div>
 
+            <!-- Nur im Dialog der kompakten Ansicht sichtbar -->
+            <div class="rule-nav" id="rule-nav" role="group" aria-label="Regel wählen"></div>
+
             <div class="rules-accordion" id="rules-accordion">
                 <!-- Regeln werden dynamisch eingefügt -->
             </div>
@@ -177,6 +230,9 @@
                     <a href="#rules-section" class="footer-link">
                         <i class="fas fa-book"></i> Spielregeln
                     </a>
+                    <button type="button" class="footer-link" id="install-btn" hidden>
+                        <i class="fas fa-download"></i> App installieren
+                    </button>
                 </div>
 
                 <div class="copyright">
@@ -185,6 +241,56 @@
             </div>
         </footer>
     </div>
+
+    <!-- Spielmenü der kompakten Ansicht -->
+    <div id="game-menu" class="game-menu" popover aria-label="Spielmenü">
+        <button type="button" data-action="save" popovertarget="game-menu" popovertargetaction="hide">
+            <i class="fas fa-save"></i> Spiel speichern
+        </button>
+        <button type="button" data-action="load" popovertarget="game-menu" popovertargetaction="hide">
+            <i class="fas fa-folder-open"></i> Spiel laden
+        </button>
+        <button type="button" data-action="stats" popovertarget="game-menu" popovertargetaction="hide">
+            <i class="fas fa-chart-bar"></i> Statistik
+        </button>
+        <button type="button" data-action="rules" popovertarget="game-menu" popovertargetaction="hide">
+            <i class="fas fa-book-open"></i> Spielregeln
+        </button>
+        <button type="button" data-action="sound"></button>
+        <button type="button" data-action="restart" popovertarget="game-menu" popovertargetaction="hide">
+            <i class="fas fa-sync"></i> Neustart
+        </button>
+    </div>
+
+    <!-- Statistik und Regeln der kompakten Ansicht -->
+    <dialog id="info-dialog" class="info-dialog">
+        <div class="info-dialog-header">
+            <h2 id="info-dialog-title"></h2>
+            <div class="info-dialog-tabs">
+                <button type="button" data-stats-tab="game">Dieses Spiel</button>
+                <button type="button" data-stats-tab="total">Gesamt</button>
+            </div>
+            <form method="dialog">
+                <button class="dialog-close" aria-label="Schließen"><i class="fas fa-times"></i></button>
+            </form>
+        </div>
+        <div id="info-dialog-body" class="info-dialog-body"></div>
+    </dialog>
+
+    <!-- Siegerehrung -->
+    <dialog id="win-dialog" class="win-dialog" aria-labelledby="win-title">
+        <form method="dialog">
+            <button class="dialog-close" aria-label="Schließen"><i class="fas fa-times"></i></button>
+        </form>
+        <i class="fas fa-trophy win-trophy"></i>
+        <h2 id="win-title"></h2>
+        <ol id="win-ranking" class="win-ranking"></ol>
+        <p id="win-summary" class="win-summary"></p>
+        <div class="win-actions">
+            <button type="button" data-action="rematch" autofocus><i class="fas fa-sync"></i> Revanche</button>
+            <button type="button" data-action="new-game"><i class="fas fa-users"></i> Neue Runde</button>
+        </div>
+    </dialog>
 
     <!-- Spielstand-Dialog -->
     <div id="save-dialog" class="save-dialog">

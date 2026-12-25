@@ -1,3 +1,7 @@
+import { escapeHtml } from './utils.js';
+
+const AUTOSAVE_KEY = 'mensch_aergere_autosave';
+
 export class SaveLoadManager {
     constructor(game) {
         this.game = game;
@@ -28,6 +32,33 @@ export class SaveLoadManager {
         } catch (e) {
             console.error('Fehler beim Speichern der Spielstände:', e);
             return false;
+        }
+    }
+
+    // Laufendes Spiel nach jedem Wurf sichern, damit es nach dem Schließen weitergehen kann
+    autoSave() {
+        try {
+            localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(this.getGameState()));
+        } catch (e) {
+            console.warn('Automatisches Speichern fehlgeschlagen:', e);
+        }
+    }
+
+    clearAutoSave() {
+        localStorage.removeItem(AUTOSAVE_KEY);
+        this.updateResumeButton();
+    }
+
+    updateResumeButton() {
+        document.getElementById('resume-btn').hidden = !localStorage.getItem(AUTOSAVE_KEY);
+    }
+
+    resumeAutoSave() {
+        const state = JSON.parse(localStorage.getItem(AUTOSAVE_KEY));
+        if (this.loadGameState(state)) {
+            this.game.ui.prependStatus('Willkommen zurück!');
+        } else {
+            this.clearAutoSave();
         }
     }
 
@@ -68,8 +99,9 @@ export class SaveLoadManager {
         this.game.ui.showLoading(true);
         setTimeout(() => {
             try {
-                this.loadGameState(savedGame);
-                this.game.ui.updateStatus(`Spiel aus Slot ${slotIndex + 1} geladen`, 'success');
+                if (this.loadGameState(savedGame)) {
+                    this.game.ui.prependStatus(`Spiel aus Slot ${slotIndex + 1} geladen.`, 'success');
+                }
             } catch (e) {
                 console.error('Fehler beim Laden des Spielstands:', e);
                 this.game.ui.updateStatus('Fehler beim Laden des Spielstands!', 'error');
@@ -146,10 +178,9 @@ export class SaveLoadManager {
             this.game.players.playerCount = state.playerCount;
             this.game.players.playerPaths = state.playerPaths || {};
 
-            // Date-String zurück in Date-Objekt konvertieren
-            if (this.game.stats.statistics.gameStartTime && typeof this.game.stats.statistics.gameStartTime === 'string') {
-                this.game.stats.statistics.gameStartTime = new Date(this.game.stats.statistics.gameStartTime);
-            }
+            // Spielzeit dort fortsetzen, wo gespeichert wurde: Die Pause zählt nicht mit
+            const { currentGameTime } = this.game.stats.statistics;
+            this.game.stats.statistics.gameStartTime = new Date(Date.now() - currentGameTime * 1000);
 
             // WICHTIG: Player-Config neu setzen basierend auf Spieleranzahl
             if (this.game.players.playerCount && [2, 3, 4].includes(this.game.players.playerCount)) {
@@ -185,21 +216,22 @@ export class SaveLoadManager {
             this.game.ui.updateStatus(this.game.ui.getStatusMessage());
             this.game.stats.updateStatistics();
 
-            // Buttons aktualisieren
-            this.game.history.updateHistoryButtons();
-
             // Start-Phase verstecken, wenn Spiel bereits läuft
             if (this.game.gameState === 'playing') {
                 document.getElementById('start-phase').style.display = 'none';
-                document.getElementById('roll-btn').disabled = this.game.hasMovedThisTurn;
             } else if (this.game.gameState === 'start_phase') {
                 document.getElementById('start-phase').style.display = 'block';
-                document.getElementById('roll-btn').disabled = true;
+            }
+
+            // Verlauf gehört zur vorherigen Partie: neu beginnen und Zug fortsetzen
+            const mustChoosePiece = this.game.resumeTurn();
+            this.game.history.resetHistory();
+            if (this.game.gameState === 'playing') {
+                this.game.history.saveState(mustChoosePiece);
             }
 
             // Player Selection verstecken
-            document.getElementById('player-selection').style.display = 'none';
-            document.querySelector('.main-layout').style.display = 'grid';
+            this.game.ui.showGameView(true);
 
             return true;
         } catch (error) {
@@ -218,11 +250,9 @@ export class SaveLoadManager {
 
         title.innerHTML = '<i class="fas fa-save"></i> Spielstand speichern';
         actionBtn.textContent = 'Speichern';
-        actionBtn.onclick = () => this.handleDialogAction();
 
         this.updateSaveSlotsDisplay();
         dialog.classList.add('active');
-        this.selectedSaveSlot = 0;
 
         // Akkordeon für Spieloptionen öffnen
         this.game.ui.openAccordion('options');
@@ -240,7 +270,6 @@ export class SaveLoadManager {
 
         this.updateSaveSlotsDisplay();
         dialog.classList.add('active');
-        this.selectedSaveSlot = 0;
 
         // Akkordeon für Spieloptionen öffnen
         this.game.ui.openAccordion('options');
@@ -252,6 +281,7 @@ export class SaveLoadManager {
         container.innerHTML = '';
 
         const isLoadMode = this.dialogMode === 'load';
+        this.selectedSaveSlot = 0;
 
         this.saveSlots.forEach((slot, index) => {
             // Im Load-Modus leere Slots überspringen
@@ -274,7 +304,7 @@ export class SaveLoadManager {
                     </div>
                     <div class="save-slot-details">
                         <strong>Spieler:</strong> ${playerCount}<br>
-                        <strong>Aktiver Spieler:</strong> ${activePlayer}<br>
+                        <strong>Aktiver Spieler:</strong> ${escapeHtml(activePlayer)}<br>
                         <strong>Figuren im Ziel:</strong> ${piecesInGoal}/${playerCount * 4}<br>
                         <strong>Spielzeit:</strong> ${this.formatTime(slot.statistics?.currentGameTime || 0)}
                     </div>

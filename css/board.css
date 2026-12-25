@@ -24,7 +24,7 @@
 /* Game Piece Styling */
 .game-piece {
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.15s;
     filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.3));
 }
 
@@ -37,6 +37,19 @@
     stroke: #ff0000;
     stroke-width: 0.15;
     filter: drop-shadow(0 0 8px rgba(255, 0, 0, 0.7));
+    outline: none;
+    animation: invite 0.9s ease-in-out infinite alternate;
+}
+
+.game-piece.selected:focus-visible {
+    stroke: #000;
+    stroke-width: 0.2;
+}
+
+@keyframes invite {
+    to {
+        r: 0.48;
+    }
 }
 
 .game-piece.in-home {

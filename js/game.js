@@ -6,9 +6,21 @@ import { Statistics } from './stats.js';
 import { UI } from './ui.js';
 import { SaveLoadManager } from './save-load.js';
 import { HistoryManager } from './history.js';
+import { Settings } from './settings.js';
+import { Sound } from './sound.js';
+import { InfoDialog } from './info-dialog.js';
+import { WinDialog } from './win-dialog.js';
+import { chooseMove } from './bot.js';
+import { escapeHtml } from './utils.js';
+
+// Tempo in Millisekunden: Computer ziehen zügiger, damit niemand lange wartet
+const HUMAN_PACE = { roll: 800, step: 170, noMove: 1500 };
+const BOT_PACE = { think: 350, roll: 450, step: 110, noMove: 800 };
 
 export class Game {
     constructor() {
+        this.settings = new Settings();
+        this.sound = new Sound(this.settings);
         this.board = new Board(this);
         this.dice = new Dice(this);
         this.players = new PlayerManager(this);
@@ -17,6 +29,8 @@ export class Game {
         this.ui = new UI(this);
         this.saveLoad = new SaveLoadManager(this);
         this.history = new HistoryManager(this);
+        this.infoDialog = new InfoDialog(this);
+        this.winDialog = new WinDialog(this);
 
         // Spielzustand
         this.gameState = 'selection';
@@ -29,10 +43,13 @@ export class Game {
         this.startRollsDone = 0;
         this.hasMovedThisTurn = false;
         this.isRolling = false;
+        this.isMoving = false;
         this.mandatoryCapture = false;
         this.mandatoryMoveFromHome = false;
         this.touchedPiece = null;
         this.lastMoveWasMandatory = false;
+        this.captureNote = null; // Meldung über eine gerade geschlagene Figur
+        this.pendingAction = null; // laufender Timer (Würfeln, Ziehen, Spielerwechsel)
 
         // Initialisierung
         this.init();
@@ -43,8 +60,10 @@ export class Game {
         this.rules.createRulesAccordion();
         this.dice.create3DDice();
         this.setupEventListeners();
-        this.players.updatePlayerNameInputs();
+        this.players.updateSetup();
+        this.sound.updateButtons();
         this.saveLoad.loadSaveSlots();
+        this.saveLoad.updateResumeButton();
         this.ui.setupAccordions();
 
         // Statistik-Update-Intervall starten
@@ -54,11 +73,9 @@ export class Game {
     setupEventListeners() {
         // Player Count Selection
         document.querySelectorAll('.player-count-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                document.querySelectorAll('.player-count-btn').forEach(b => b.classList.remove('selected'));
-                e.target.classList.add('selected');
-                this.players.playerCount = parseInt(e.target.dataset.count);
-                this.players.updatePlayerNameInputs();
+            btn.addEventListener('click', () => {
+                this.players.playerCount = parseInt(btn.dataset.count);
+                this.players.updateSetup();
             });
         });
 
@@ -73,18 +90,42 @@ export class Game {
             });
         }
 
+        // Mensch oder Computer
+        document.querySelectorAll('.player-type-btn').forEach((btn, index) =>
+            btn.addEventListener('click', () => this.players.toggleBot(index)));
+
         // Game Controls
-        document.getElementById('roll-btn').addEventListener('click', () => this.rollDice());
+        const rollBtn = document.getElementById('roll-btn');
+        rollBtn.addEventListener('click', () => this.rollDice());
+        document.getElementById('dice-3d').addEventListener('click', () => rollBtn.click());
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ' && !e.repeat && e.target === document.body && document.body.classList.contains('in-game')) {
+                e.preventDefault();
+                rollBtn.click();
+            }
+        });
         document.getElementById('start-roll-btn').addEventListener('click', () => this.rollForStart());
 
-        // History Controls
-        document.getElementById('undo-btn').addEventListener('click', () => this.history.undoMove());
-        document.getElementById('redo-btn').addEventListener('click', () => this.history.redoMove());
+        // Aktionen, die an mehreren Stellen angeboten werden (Spieloptionen, Spielmenü, Dialoge)
+        const actions = {
+            save: () => this.saveLoad.showSaveDialog(),
+            load: () => this.saveLoad.showLoadDialog(),
+            restart: () => this.restartGame(),
+            resume: () => this.saveLoad.resumeAutoSave(),
+            rematch: () => this.rematch(),
+            'new-game': () => this.resetGame(),
+            stats: () => this.infoDialog.showStats(),
+            rules: () => this.infoDialog.showRules(),
+            sound: () => this.sound.toggle()
+        };
+        document.querySelectorAll('[data-action]').forEach(btn =>
+            btn.addEventListener('click', actions[btn.dataset.action]));
 
-        // Save/Load/Restart Controls
-        document.getElementById('save-game-btn').addEventListener('click', () => this.saveLoad.showSaveDialog());
-        document.getElementById('load-game-btn').addEventListener('click', () => this.saveLoad.showLoadDialog());
-        document.getElementById('restart-btn').addEventListener('click', () => this.restartGame());
+        // History Controls
+        document.querySelectorAll('[data-history="undo"]').forEach(btn =>
+            btn.addEventListener('click', () => this.history.undoMove()));
+        document.querySelectorAll('[data-history="redo"]').forEach(btn =>
+            btn.addEventListener('click', () => this.history.redoMove()));
 
         // Save Dialog Controls
         document.getElementById('save-cancel-btn').addEventListener('click', () => this.saveLoad.hideSaveDialog());
@@ -99,15 +140,12 @@ export class Game {
     }
 
     showPlayerSelection() {
-        document.getElementById('player-selection').style.display = 'block';
-        document.querySelector('.main-layout').style.display = 'none';
+        this.ui.showGameView(false);
         this.gameState = 'selection';
     }
 
     startGame() {
-        // Spieleranzahl aus Buttons lesen
-        const selectedBtn = document.querySelector('.player-count-btn.selected');
-        this.players.playerCount = parseInt(selectedBtn.dataset.count);
+        this.clearPendingAction();
 
         // Spielernamen aus Inputs lesen
         for (let i = 0; i < 4; i++) {
@@ -118,6 +156,7 @@ export class Game {
         }
 
         // Spieler initialisieren
+        this.players.saveSetup();
         this.players.initializePlayers();
 
         // Player-Pfade erstellen
@@ -129,8 +168,7 @@ export class Game {
         this.players.createPlayersInfo();
 
         // UI aktualisieren
-        document.getElementById('player-selection').style.display = 'none';
-        document.querySelector('.main-layout').style.display = 'grid';
+        this.ui.showGameView(true);
         this.showStartPhase();
 
         // Spielzeit starten
@@ -150,12 +188,24 @@ export class Game {
     showStartPhase() {
         document.getElementById('start-phase').style.display = 'block';
         document.getElementById('roll-btn').disabled = true;
-        this.ui.updateStatus("Regel 1: Bitte würfeln um die Startreihenfolge zu bestimmen");
         this.gameState = 'start_phase';
+        this.offerStartRoll();
+    }
+
+    // Den nächsten Spieler um den Start würfeln lassen
+    offerStartRoll() {
+        const player = this.players.players[this.startRollsDone];
+        document.getElementById('start-roll-btn').disabled = !player || player.isBot;
+        if (!player) return;
+
+        this.ui.updateStatus(`Regel 1: ${player.name} würfelt um die Startreihenfolge`);
+        if (player.isBot) this.scheduleAction(() => this.rollForStart(), BOT_PACE.think);
     }
 
     rollForStart() {
         if (this.startRollsDone >= this.players.players.length) return;
+
+        this.sound.roll();
 
         const player = this.players.players[this.startRollsDone];
         player.startRoll = Math.floor(Math.random() * 6) + 1;
@@ -164,20 +214,12 @@ export class Game {
         if (this.startRollsDone === 0) container.innerHTML = '';
 
         const diceDiv = document.createElement('div');
-        diceDiv.style.display = 'flex';
-        diceDiv.style.flexDirection = 'column';
-        diceDiv.style.alignItems = 'center';
-        diceDiv.style.margin = '10px';
-        diceDiv.style.padding = '15px';
-        diceDiv.style.background = 'white';
-        diceDiv.style.borderRadius = '10px';
-        diceDiv.style.boxShadow = '0 3px 10px rgba(0,0,0,0.1)';
+        diceDiv.className = 'start-die';
 
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('width', '50');
         svg.setAttribute('height', '50');
         svg.setAttribute('viewBox', '0 0 80 80');
-        svg.style.marginBottom = '10px';
 
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
 
@@ -195,14 +237,15 @@ export class Game {
 
         svg.appendChild(g);
         diceDiv.innerHTML = `
-            <div class="player-color" style="background:${player.color}; margin-bottom: 8px;"></div>
-            <div style="font-weight: bold; margin-bottom: 5px;">${player.name}</div>
+            <div class="player-color" style="background:${player.color}"></div>
+            <div class="start-die-name">${escapeHtml(player.name)}</div>
         `;
         diceDiv.appendChild(svg);
-        diceDiv.innerHTML += `<div style="font-size: 0.9rem; color: #666;">Würfelt: ${player.startRoll}</div>`;
+        diceDiv.innerHTML += `<div class="start-die-value">Würfelt: ${player.startRoll}</div>`;
         container.appendChild(diceDiv);
 
         this.startRollsDone++;
+        this.offerStartRoll();
 
         if (this.startRollsDone === this.players.players.length) {
             let maxRoll = 0;
@@ -218,14 +261,111 @@ export class Game {
             this.currentPlayerIndex = startPlayerIndex;
             this.players.players[this.currentPlayerIndex].active = true;
             this.gameState = 'playing';
+            this.ui.updateStatus(`${this.currentPlayer.name} hat die höchste Zahl und beginnt!`);
 
-            setTimeout(() => {
+            this.scheduleAction(() => {
                 document.getElementById('start-phase').style.display = 'none';
                 this.startTurn();
                 // Ersten Zustand speichern
                 this.history.saveState();
             }, 2000);
         }
+    }
+
+    // Verzögerte Aktion starten; Undo/Redo bleibt so lange gesperrt
+    scheduleAction(action, delay) {
+        this.clearPendingAction();
+        this.pendingAction = setTimeout(() => {
+            this.pendingAction = null;
+            action();
+            this.history.updateHistoryButtons();
+        }, delay);
+        this.history.updateHistoryButtons();
+    }
+
+    clearPendingAction() {
+        clearTimeout(this.pendingAction);
+        this.pendingAction = null;
+    }
+
+    // Zug nach Undo/Redo oder Laden genau dort fortsetzen, wo er gespeichert wurde.
+    // Gibt zurück, ob der Spieler gerade eine Figur wählen muss.
+    resumeTurn() {
+        this.clearPendingAction();
+        this.isRolling = false;
+        this.isMoving = false;
+        this.captureNote = null;
+        this.selectedPiece = null;
+        this.touchedPiece = null;
+        document.getElementById('dice-3d').classList.remove('rolling');
+        this.clearHighlights();
+
+        document.getElementById('roll-btn').disabled = true;
+
+        if (this.gameState === 'start_phase') this.offerStartRoll();
+        if (this.gameState !== 'playing') return false;
+
+        if (this.rollsThisTurn === 0) {
+            this.maxRolls = this.getMaxRolls(this.currentPlayer.id);
+            this.ui.updateRollCounter();
+        }
+
+        if (this.diceValue === 0) {
+            this.offerRoll();
+            return false;
+        }
+
+        // Es wurde bereits gewürfelt: Wurf auswerten statt erneut würfeln zu lassen
+        return this.afterRoll();
+    }
+
+    get pace() {
+        return this.currentPlayer.isBot ? BOT_PACE : HUMAN_PACE;
+    }
+
+    // Würfeln anbieten; der Computer würfelt selbst
+    offerRoll() {
+        const { isBot } = this.currentPlayer;
+        document.getElementById('roll-btn').disabled = isBot;
+        if (isBot) this.scheduleAction(() => this.rollDice(), BOT_PACE.think);
+    }
+
+    // Figur wählen lassen; der Computer wählt selbst
+    offerMoves(moves) {
+        if (this.currentPlayer.isBot) {
+            this.scheduleAction(() => {
+                const { piece } = chooseMove(this, moves);
+                this.touchedPiece = piece;
+                this.executeMove(piece);
+            }, BOT_PACE.think);
+            return;
+        }
+
+        moves.forEach(({ piece }) => this.board.highlightPiece(piece));
+    }
+
+    // Regel 2 & 6: 3 Würfe, solange keine Figur im Spielkreis noch vorrücken kann
+    getMaxRolls(playerId) {
+        const canAdvance = this.pieces.some(p =>
+            p.playerId === playerId &&
+            !p.isHome &&
+            (p.pathIndex < 40 || this.isGoalPathFree(p, p.pathIndex + 1))
+        );
+
+        return canAdvance ? 1 : 3;
+    }
+
+    // Regel 14: Im Ziel dürfen eigene Figuren weder besetzt noch übersprungen werden
+    isGoalPathFree(piece, targetIndex) {
+        if (targetIndex > 43) return false;
+
+        return !this.pieces.some(p =>
+            p.playerId === piece.playerId &&
+            p.id !== piece.id &&
+            p.pathIndex >= 40 &&
+            p.pathIndex > piece.pathIndex &&
+            p.pathIndex <= targetIndex
+        );
     }
 
     startTurn() {
@@ -241,17 +381,14 @@ export class Game {
         this.touchedPiece = null;
         this.lastMoveWasMandatory = false;
 
-        const hasPiecesOnBoardOrGoal = this.pieces.some(p =>
-            p.playerId === player.id && !p.isHome
-        );
+        this.maxRolls = this.getMaxRolls(player.id);
 
-        this.maxRolls = !hasPiecesOnBoardOrGoal ? 3 : 1;
-
-        this.ui.updateStatus(`${player.name} ist am Zug. ${!hasPiecesOnBoardOrGoal ? 'Regel 2: 3 Würfe möglich um eine 6 zu würfeln' : 'Regel 6: 1 Wurf möglich'}`);
+        this.ui.updateStatus(`${player.name} ist am Zug. ${this.maxRolls === 3 ? 'Regel 2: 3 Würfe für eine 6' : 'Regel 6: 1 Wurf möglich'}`);
         this.ui.updateRollCounter();
         this.players.createPlayersInfo();
 
-        document.getElementById('roll-btn').disabled = false;
+        this.offerRoll();
+        if (!player.isBot && this.players.players.some(p => p.isBot)) this.sound.turn();
 
         // Akkordeon für Spielsteuerung öffnen
         this.ui.openAccordion('controls');
@@ -260,34 +397,27 @@ export class Game {
     rollDice() {
         if (this.isRolling || this.gameState !== 'playing') return;
 
+        this.sound.roll();
+
         const player = this.players.players[this.currentPlayerIndex];
-        const hasPiecesOnBoardOrGoal = this.pieces.some(p => p.playerId === player.id && !p.isHome);
-
-        if (this.hasMovedThisTurn && this.diceValue !== 6) {
-            this.ui.updateStatus("Du hast bereits gezogen! Nächster Spieler.");
-            setTimeout(() => this.nextPlayer(), 1500);
-            return;
-        }
-
-        if (!hasPiecesOnBoardOrGoal && this.rollsThisTurn >= 3 && this.diceValue !== 6) {
-            this.ui.updateStatus(`${player.name} hat 3x keine 6 gewürfelt (Regel 3). Nächster Spieler!`);
-            setTimeout(() => this.nextPlayer(), 1500);
-            return;
-        }
 
         this.isRolling = true;
         document.getElementById('roll-btn').disabled = true;
 
         const dice = document.getElementById('dice-3d');
+        dice.style.setProperty('--roll-time', `${this.pace.roll}ms`);
         dice.classList.add('rolling');
 
-        setTimeout(() => {
+        this.scheduleAction(() => {
             this.diceValue = Math.floor(Math.random() * 6) + 1;
             this.dice.showDiceFace(this.diceValue);
             dice.classList.remove('rolling');
 
             this.rollsThisTurn++;
             this.stats.statistics.totalRolls++;
+            if (this.diceValue === 6) {
+                this.stats.statistics.sixesRolled++;
+            }
 
             // Spieler-Statistik aktualisieren
             if (this.stats.statistics.playerStats[player.id]) {
@@ -302,72 +432,74 @@ export class Game {
 
             this.isRolling = false;
 
-            this.afterRoll();
-        }, 800);
+            const mustChoosePiece = this.afterRoll();
+            // Undo führt immer zur letzten Entscheidung eines Menschen zurück
+            this.history.saveState(mustChoosePiece && !player.isBot);
+        }, this.pace.roll);
     }
 
+    // Wurf auswerten. Gibt zurück, ob der Spieler jetzt eine Figur wählen muss.
     afterRoll() {
         const player = this.players.players[this.currentPlayerIndex];
         const playerId = player.id;
-        const hasPiecesOnBoardOrGoal = this.pieces.some(p => p.playerId === player.id && !p.isHome);
 
         const possibleMoves = this.getPossibleMoves(playerId);
 
         if (possibleMoves.length === 0) {
-            if (!hasPiecesOnBoardOrGoal && this.rollsThisTurn >= 3 && this.diceValue !== 6) {
+            if (this.diceValue === 6) {
+                this.allowExtraRoll();
+                this.ui.updateStatus("REGEL 7: 6 gewürfelt, aber keine Figur kann bewegt werden. Nochmal würfeln!");
+                return false;
+            }
+
+            const rollsLeft = this.maxRolls - this.rollsThisTurn;
+
+            if (rollsLeft > 0) {
+                this.ui.updateStatus(`${player.name} hat ${this.diceValue} gewürfelt. Braucht 6 zum Rauskommen. Noch ${rollsLeft} ${rollsLeft === 1 ? 'Wurf' : 'Würfe'}.`);
+                this.offerRoll();
+                return false;
+            }
+
+            if (this.maxRolls === 3) {
                 this.ui.updateStatus(`${player.name} kann keine Figur bewegen und hat 3x keine 6 (Regel 3 & 8). Nächster Spieler!`);
-                setTimeout(() => this.nextPlayer(), 1500);
-                return;
-            }
-
-            if (this.diceValue === 6 && !this.hasMovedThisTurn) {
-                this.ui.updateStatus("6 gewürfelt, aber keine Figur kann bewegt werden! Nächster Spieler.");
-                setTimeout(() => this.nextPlayer(), 1500);
-                return;
-            }
-
-            if (hasPiecesOnBoardOrGoal) {
+            } else {
                 this.ui.updateStatus(`${player.name} kann keine Figur bewegen (Regel 8). Nächster Spieler!`);
-                setTimeout(() => this.nextPlayer(), 1500);
-                return;
             }
 
-            if (!hasPiecesOnBoardOrGoal && this.rollsThisTurn < 3) {
-                this.ui.updateStatus(`${player.name} hat ${this.diceValue} gewürfelt. Braucht 6 zum Rauskommen. Noch ${3 - this.rollsThisTurn} Würfe.`);
-                document.getElementById('roll-btn').disabled = false;
-                return;
-            }
-
-            return;
+            this.scheduleAction(() => this.nextPlayer(), this.pace.noMove);
+            return false;
         }
 
         const mandatoryMoves = this.getMandatoryMoves(possibleMoves, playerId);
+        this.mandatoryMoveFromHome = mandatoryMoves.some(move => move.piece.isHome);
+        this.mandatoryCapture = mandatoryMoves.some(move => move.wouldCapture);
 
-        if (mandatoryMoves.length > 0) {
-            this.mandatoryMoveFromHome = mandatoryMoves.some(move => move.piece.isHome);
-            this.mandatoryCapture = mandatoryMoves.some(move => move.wouldCapture);
-
-            if (this.mandatoryCapture) {
-                this.ui.updateStatus("REGEL 10: SCHLAGPFLICHT! Wähle eine Figur zum Schlagen.", 'mandatory');
-            } else if (this.mandatoryMoveFromHome && this.diceValue === 6) {
-                this.ui.updateStatus("REGEL 4: Bei 6 muss eine Figur aus der Ecke gesetzt werden!", 'mandatory');
-            }
-
-            mandatoryMoves.forEach(move => {
-                const pieceEl = document.getElementById(move.piece.id);
-                if (pieceEl) {
-                    pieceEl.classList.add('selected');
-                }
-            });
-
-            return;
+        if (player.isBot) {
+            this.ui.updateStatus(`${player.name} hat ${this.diceValue} gewürfelt.`);
+        } else if (mandatoryMoves.length > 0) {
+            this.ui.updateStatus(this.getMandatoryMessage(mandatoryMoves), 'mandatory');
+        } else {
+            this.ui.updateStatus(`${player.name} hat ${this.diceValue} gewürfelt. Wähle eine Figur.`);
         }
 
-        this.ui.updateStatus(`${player.name} hat ${this.diceValue} gewürfelt. Wähle eine Figur.`);
+        this.offerMoves(mandatoryMoves.length > 0 ? mandatoryMoves : possibleMoves);
+        return true;
+    }
 
-        if (!hasPiecesOnBoardOrGoal && this.rollsThisTurn < 3) {
-            document.getElementById('roll-btn').disabled = false;
-        }
+    // Regel 7: Nach einer 6 darf derselbe Spieler nochmals würfeln
+    allowExtraRoll() {
+        this.diceValue = 0;
+        this.rollsThisTurn = 0;
+        this.maxRolls = this.getMaxRolls(this.currentPlayer.id);
+        this.hasMovedThisTurn = false;
+        this.mandatoryCapture = false;
+        this.mandatoryMoveFromHome = false;
+        this.ui.updateRollCounter();
+        this.offerRoll();
+    }
+
+    clearHighlights() {
+        this.board.clearHighlights();
     }
 
     getPossibleMoves(playerId) {
@@ -401,14 +533,7 @@ export class Game {
                     const targetPosition = piece.playerPath[newPathIndex];
 
                     if (newPathIndex >= 40) {
-                        const pieceOnTarget = this.pieces.find(p =>
-                            !p.isHome &&
-                            Math.abs(p.position.x - targetPosition.x) < 0.1 &&
-                            Math.abs(p.position.y - targetPosition.y) < 0.1 &&
-                            p.playerId === playerId
-                        );
-
-                        if (!pieceOnTarget) {
+                        if (this.isGoalPathFree(piece, newPathIndex)) {
                             moves.push({
                                 piece: piece,
                                 wouldCapture: false,
@@ -438,25 +563,37 @@ export class Game {
     }
 
     getMandatoryMoves(possibleMoves, playerId) {
-        const mandatoryMoves = [];
+        const hasPiecesAtHome = this.pieces.some(p => p.playerId === playerId && p.isHome);
 
+        // Regel 4: Figur aus der Ecke setzen, Regel 5: Startfeld frei machen
+        const startFieldMoves = possibleMoves.filter(move =>
+            move.fromHome || (hasPiecesAtHome && move.piece.pathIndex === 0)
+        );
+
+        // Regel 10: Schlagen geht vor, doppelte Pflicht (10 + 4 oder 10 + 5) vor einfacher
         const captureMoves = possibleMoves.filter(move => move.wouldCapture);
         if (captureMoves.length > 0) {
-            return captureMoves;
+            const doubleDutyMoves = captureMoves.filter(move => startFieldMoves.includes(move));
+            return doubleDutyMoves.length > 0 ? doubleDutyMoves : captureMoves;
         }
 
-        if (this.diceValue === 6) {
-            const homeMoves = possibleMoves.filter(move => move.fromHome);
-            if (homeMoves.length > 0) {
-                return homeMoves;
-            }
+        return startFieldMoves;
+    }
+
+    getMandatoryMessage(mandatoryMoves) {
+        if (mandatoryMoves.some(move => move.wouldCapture)) {
+            return "REGEL 10: SCHLAGPFLICHT! Wähle eine Figur zum Schlagen.";
         }
 
-        return mandatoryMoves;
+        if (mandatoryMoves.some(move => move.fromHome)) {
+            return "REGEL 4: Bei 6 muss eine Figur aus der Ecke gesetzt werden!";
+        }
+
+        return "REGEL 5: Das Startfeld muss frei gemacht werden!";
     }
 
     handlePieceClick(piece) {
-        if (this.gameState !== 'playing' || this.diceValue === 0) return;
+        if (this.gameState !== 'playing' || this.diceValue === 0 || this.isMoving || this.currentPlayer.isBot) return;
 
         const player = this.players.players[this.currentPlayerIndex];
         if (piece.playerId !== player.id) {
@@ -465,9 +602,6 @@ export class Game {
         }
 
         this.touchedPiece = piece;
-
-        document.querySelectorAll('.game-piece').forEach(p =>
-            p.classList.remove('selected'));
 
         const possibleMoves = this.getPossibleMoves(player.id);
         const pieceMoves = possibleMoves.filter(move => move.piece.id === piece.id);
@@ -481,31 +615,45 @@ export class Game {
         if (mandatoryMoves.length > 0) {
             const isMandatory = mandatoryMoves.some(move => move.piece.id === piece.id);
             if (!isMandatory) {
-                this.ui.updateStatus("REGEL 10: Du musst einen Pflichtzug ausführen!", 'mandatory');
+                this.ui.updateStatus(this.getMandatoryMessage(mandatoryMoves), 'mandatory');
                 return;
             }
         }
 
-        document.getElementById(piece.id).classList.add('selected');
-
-        // Zustand vor dem Zug speichern
-        this.history.saveState();
+        // Der Zustand vor dem Zug wurde bereits nach dem Wurf gespeichert
         this.executeMove(piece);
     }
 
+    // Figur sichtbar über das Brett ziehen; der Spielstand ändert sich erst bei der Ankunft
     executeMove(piece) {
-        const player = this.players.players[this.currentPlayerIndex];
+        const route = piece.isHome
+            ? [piece.playerPath[0]]
+            : piece.playerPath.slice(piece.pathIndex + 1, piece.pathIndex + this.diceValue + 1);
+        const isMotionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (piece.isHome) {
-            if (this.diceValue === 6) {
+        this.isMoving = true;
+        this.clearHighlights();
+        this.board.raisePiece(piece);
+        this.walkPiece(piece, isMotionReduced ? route.slice(-1) : route, 0, () => {
+            this.isMoving = false;
+            if (piece.isHome) {
+                this.sound.enter();
                 this.movePieceToBoard(piece);
             } else {
-                this.ui.updateStatus("REGEL 4: Nur mit einer 6 kannst du eine Figur aus der Ecke holen!", 'mandatory');
-                return;
+                this.movePieceOnBoard(piece);
             }
-        } else {
-            this.movePieceOnBoard(piece);
+        });
+    }
+
+    walkPiece(piece, route, index, onArrival) {
+        if (index === route.length) {
+            onArrival();
+            return;
         }
+
+        this.board.placePiece(piece, route[index]);
+        this.sound.step(index);
+        this.scheduleAction(() => this.walkPiece(piece, route, index + 1, onArrival), this.pace.step);
     }
 
     movePieceToBoard(piece) {
@@ -627,7 +775,8 @@ export class Game {
             }
 
             const playerName = this.players.players.find(p => p.id === capturedPiece.playerId).name;
-            this.ui.updateStatus(`REGEL 10: Figur von ${playerName} geschlagen!`, 'important');
+            this.captureNote = `${currentPlayer.name} schlägt ${playerName}!`;
+            this.sound.capture();
             this.players.createPlayersInfo();
             this.stats.updateStatistics();
         }
@@ -646,20 +795,14 @@ export class Game {
         const targetPosition = piece.playerPath[newPathIndex];
 
         if (newPathIndex >= 40) {
-            const pieceOnTarget = this.pieces.find(p =>
-                !p.isHome &&
-                Math.abs(p.position.x - targetPosition.x) < 0.1 &&
-                Math.abs(p.position.y - targetPosition.y) < 0.1 &&
-                p.playerId === playerId
-            );
-
-            if (pieceOnTarget) {
+            if (!this.isGoalPathFree(piece, newPathIndex)) {
                 this.ui.updateStatus("REGEL 14: Im Ziel dürfen eigene Figuren nicht übersprungen werden!", 'mandatory');
                 return;
             }
 
             piece.pathIndex = newPathIndex;
             piece.position = targetPosition;
+            this.sound.goal();
 
             const goalPosition = newPathIndex - 40 + 1;
             this.ui.updateStatus(`Figur geht ins Ziel! Position ${goalPosition}/4.`);
@@ -702,6 +845,8 @@ export class Game {
     }
 
     afterMove() {
+        this.players.createPlayersInfo();
+
         // Prüfen ob Spieler gewonnen hat
         const currentPlayerId = this.players.players[this.currentPlayerIndex].id;
         const playerPiecesInGoal = this.pieces.filter(p =>
@@ -720,26 +865,32 @@ export class Game {
             // Statistik sofort aktualisieren, um den Gewinner anzuzeigen
             this.stats.updateStatistics();
 
+            // Spiel ist entschieden: Undo würde den Sieg doppelt zählen
+            this.history.resetHistory();
+            this.saveLoad.clearAutoSave();
+
+            this.sound.win();
             this.createConfetti();
+            this.scheduleAction(() => this.winDialog.show(this.currentPlayer), 1800);
             return;
         }
 
         if (this.diceValue === 6) {
-            this.diceValue = 0;
+            this.allowExtraRoll();
             this.dice.showDiceFace(1);
-            this.rollsThisTurn = 0;
-            this.hasMovedThisTurn = false;
-            this.mandatoryCapture = false;
-            this.mandatoryMoveFromHome = false;
             this.ui.updateStatus("REGEL 7: 6 gewürfelt! Nochmal würfeln.", 'info');
-            document.getElementById('roll-btn').disabled = false;
+            this.history.saveState();
         } else {
             this.nextPlayer();
         }
 
+        if (this.captureNote) {
+            this.ui.prependStatus(this.captureNote, 'important');
+            this.captureNote = null;
+        }
+
         this.selectedPiece = null;
-        document.querySelectorAll('.game-piece').forEach(p =>
-            p.classList.remove('selected'));
+        this.clearHighlights();
     }
 
     createConfetti() {
@@ -771,9 +922,7 @@ export class Game {
     }
 
     updatePiecePosition(piece) {
-        const svgPiece = document.getElementById(piece.id);
-        svgPiece.setAttribute('cx', piece.position.x);
-        svgPiece.setAttribute('cy', piece.position.y);
+        this.board.placePiece(piece, piece.position);
     }
 
     nextPlayer() {
@@ -837,37 +986,53 @@ export class Game {
 
     restartGame() {
         if (confirm("Möchten Sie das Spiel wirklich neu starten? Der aktuelle Spielstand geht verloren.")) {
-            this.showPlayerSelection();
-
-            // Reset aller Daten
-            this.players.reset();
-            this.pieces = [];
-            this.stats.resetStatistics();
-            this.gameState = 'selection';
-            this.currentPlayerIndex = -1;
-            this.diceValue = 0;
-            this.rollsThisTurn = 0;
-            this.maxRolls = 3;
-            this.selectedPiece = null;
-            this.startRollsDone = 0;
-            this.hasMovedThisTurn = false;
-            this.isRolling = false;
-            this.mandatoryCapture = false;
-            this.mandatoryMoveFromHome = false;
-            this.touchedPiece = null;
-            this.lastMoveWasMandatory = false;
-
-            // History zurücksetzen
-            this.history.resetHistory();
-
-            // UI zurücksetzen
-            document.getElementById('start-dice-container').innerHTML = '';
-            document.getElementById('game-status').textContent = "Regel 1: Bitte würfeln um die Startreihenfolge zu bestimmen";
-            this.dice.showDiceFace(1);
-            this.ui.updateRollCounter();
-            this.stats.updateStatistics();
-            this.history.updateHistoryButtons();
+            this.resetGame();
         }
+    }
+
+    // Sofort noch einmal mit denselben Spielern
+    rematch() {
+        this.players.adoptPlayers();
+        this.resetGame();
+        this.startGame();
+    }
+
+    // Zurück zu "Spiel einrichten"
+    resetGame() {
+        this.winDialog.close();
+        this.clearPendingAction();
+        this.saveLoad.clearAutoSave();
+        document.getElementById('dice-3d').classList.remove('rolling');
+        this.showPlayerSelection();
+
+        // Reset aller Daten
+        this.players.reset();
+        this.pieces = [];
+        this.stats.resetStatistics();
+        this.gameState = 'selection';
+        this.currentPlayerIndex = -1;
+        this.diceValue = 0;
+        this.rollsThisTurn = 0;
+        this.maxRolls = 3;
+        this.selectedPiece = null;
+        this.startRollsDone = 0;
+        this.hasMovedThisTurn = false;
+        this.isRolling = false;
+        this.isMoving = false;
+        this.mandatoryCapture = false;
+        this.mandatoryMoveFromHome = false;
+        this.touchedPiece = null;
+        this.lastMoveWasMandatory = false;
+        this.captureNote = null;
+
+        // History zurücksetzen
+        this.history.resetHistory();
+
+        // UI zurücksetzen
+        document.getElementById('start-dice-container').innerHTML = '';
+        this.dice.showDiceFace(1);
+        this.ui.updateRollCounter();
+        this.stats.updateStatistics();
     }
 
     // Getter für den aktuellen Spieler

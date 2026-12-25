@@ -104,10 +104,10 @@ export class Board {
 
         // Schriftzug
         board.innerHTML += `
-            <text x="1.5" y="3.0" class="board-title" font-size="0.85" text-anchor="start">Mensch</text>
-            <text x="9.5" y="3.0" class="board-title" font-size="0.85" text-anchor="end">ärgere</text>
-            <text x="1.5" y="8.5" class="board-title" font-size="0.85" text-anchor="start">Dich</text>
-            <text x="9.5" y="8.5" class="board-title" font-size="0.85" text-anchor="end">nicht!</text>
+            <text x="1.5" y="3.0" class="board-title" font-size="0.85" textLength="2.3" lengthAdjust="spacingAndGlyphs" text-anchor="start">Mensch</text>
+            <text x="9.5" y="3.0" class="board-title" font-size="0.85" textLength="1.9" lengthAdjust="spacingAndGlyphs" text-anchor="end">ärgere</text>
+            <text x="1.5" y="8.5" class="board-title" font-size="0.85" textLength="1.4" lengthAdjust="spacingAndGlyphs" text-anchor="start">Dich</text>
+            <text x="9.5" y="8.5" class="board-title" font-size="0.85" textLength="1.7" lengthAdjust="spacingAndGlyphs" text-anchor="end">nicht!</text>
         `;
 
         // Weiße Spielfelder (40 Felder)
@@ -176,6 +176,34 @@ export class Board {
         board.innerHTML += '</g>';
     }
 
+    // Figur anzeigen, ohne den Spielstand zu ändern
+    placePiece(piece, position) {
+        const element = document.getElementById(piece.id);
+        element.setAttribute('cx', position.x);
+        element.setAttribute('cy', position.y);
+    }
+
+    // Ziehende Figur über alle anderen legen
+    raisePiece(piece) {
+        document.getElementById('game-board').append(document.getElementById(piece.id));
+    }
+
+    // Wählbare Figur hervorheben und per Tastatur erreichbar machen
+    highlightPiece(piece) {
+        const element = document.getElementById(piece.id);
+        element.classList.add('selected');
+        element.setAttribute('tabindex', '0');
+        element.setAttribute('role', 'button');
+        element.setAttribute('aria-label', piece.isHome ? 'Figur aus der Ecke setzen' : `Figur auf Feld ${piece.pathIndex + 1} ziehen`);
+    }
+
+    clearHighlights() {
+        document.querySelectorAll('.game-piece').forEach(element => {
+            element.classList.remove('selected');
+            ['tabindex', 'role', 'aria-label'].forEach(name => element.removeAttribute(name));
+        });
+    }
+
     createGamePieces() {
         const board = document.getElementById('game-board');
 
@@ -223,7 +251,16 @@ export class Board {
                 circle.classList.add('in-home');
             }
 
-            circle.addEventListener('click', () => this.game.handlePieceClick(piece));
+            // Figur erst beim Klick nachschlagen: Undo/Redo ersetzt die Objekte in game.pieces
+            circle.addEventListener('click', () => {
+                const currentPiece = this.game.pieces.find(p => p.id === piece.id);
+                if (currentPiece) this.game.handlePieceClick(currentPiece);
+            });
+            circle.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                circle.dispatchEvent(new MouseEvent('click'));
+            });
             board.appendChild(circle);
         });
     }

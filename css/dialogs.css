@@ -1,0 +1,579 @@
+/* Dialoge: Statistik und Regeln (kompakte Ansicht) sowie Siegerehrung */
+.info-dialog,
+.win-dialog {
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    background: white;
+    color: #333;
+    border: 0;
+    border-radius: 15px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+.info-dialog::backdrop,
+.win-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+.dialog-close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: none;
+    color: #2c3e50;
+    border: 0;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+/* ---------- Statistik und Regeln ---------- */
+.info-dialog {
+    width: min(100% - 1rem, 40rem);
+    height: min(100% - 1rem, 44rem);
+    padding: 0.25rem 0.75rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.info-dialog[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.25rem;
+}
+
+.info-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.info-dialog-header h2 {
+    color: #2c3e50;
+    font-size: 1.15rem;
+}
+
+.info-dialog-body {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.info-dialog-tabs {
+    display: flex;
+    flex: 1;
+    gap: 0.25rem;
+    max-width: 22rem;
+    padding: 0.2rem;
+    background: #e9ecef;
+    border-radius: 10px;
+}
+
+.info-dialog-tabs button {
+    flex: 1;
+    min-height: 36px;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    color: #2c3e50;
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.info-dialog-tabs button[aria-pressed="true"],
+.info-dialog .rule-nav button[aria-pressed="true"] {
+    background: #4a6491;
+    color: white;
+}
+
+.info-dialog[data-view="stats"] h2,
+.info-dialog[data-view="rules"] .info-dialog-tabs,
+.info-dialog[data-stats-tab="game"] [data-stats-group="total"],
+.info-dialog[data-stats-tab="total"] [data-stats-group="game"],
+.info-dialog .stat-card[data-stats-group="lead"] {
+    display: none; /* Die Führung steht bereits im Spielstand */
+}
+
+.info-dialog #statistics-content {
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    background: none;
+}
+
+.info-dialog .statistics-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.info-dialog .stat-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 0.4rem 0.6rem;
+    background: #f8f9fa;
+    border-left-width: 3px;
+    box-shadow: none;
+    transform: none;
+}
+
+.info-dialog .stat-card > * {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.info-dialog .stat-card h4 {
+    grid-column: 1;
+    padding: 0;
+    border: 0;
+    font-size: 0.95rem;
+}
+
+.info-dialog .stat-card .stat-value {
+    grid-area: 1 / 2;
+    font-size: 1.15rem;
+}
+
+.info-dialog .stat-details {
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+
+.info-dialog .stat-details br,
+.info-dialog .achievement-item br {
+    display: none;
+}
+
+.info-dialog .time-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 0.25rem 0 0;
+}
+
+.info-dialog .time-stat {
+    padding: 0.2rem;
+    background: white;
+}
+
+.info-dialog .time-stat:first-child {
+    display: none; /* Beschriftet nur die große Zeitangabe am Desktop */
+}
+
+.info-dialog .time-stat small {
+    display: inline;
+}
+
+.info-dialog .leaderboard-container,
+.info-dialog .winners-history {
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+}
+
+.info-dialog .leaderboard-item {
+    display: grid;
+    grid-template: auto auto 4px / auto minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+    margin: 0.25rem 0 0;
+    padding: 0.2rem 0.5rem;
+    background: white;
+    transform: none;
+}
+
+.info-dialog .leaderboard-rank {
+    grid-area: 1 / 1 / 3;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    font-size: 0.8rem;
+}
+
+.info-dialog .leaderboard-name {
+    grid-area: 1 / 2 / 3;
+    font-size: 0.85rem;
+    line-height: 1.2;
+}
+
+.info-dialog .leader .leaderboard-name {
+    grid-row: 1;
+}
+
+.info-dialog .lead-info {
+    position: static;
+    grid-area: 2 / 2;
+    padding: 0;
+    background: none;
+    color: #5d4a00;
+    font-size: 0.7rem;
+    line-height: 1.2;
+}
+
+.info-dialog .leaderboard-stats {
+    grid-area: 1 / 3 / 3;
+    width: auto;
+    margin: 0;
+    line-height: 1.2;
+}
+
+.info-dialog .leaderboard-progress {
+    grid-area: 3 / 1 / 4 / 4;
+    width: 100%;
+    height: 3px;
+    margin: 1px 0 0;
+}
+
+.info-dialog .achievement-item,
+.info-dialog .winner-history-item {
+    margin: 0.25rem 0 0;
+    padding: 0.2rem 0.5rem;
+    background: white;
+}
+
+.info-dialog .achievement-item i {
+    font-size: 1rem;
+}
+
+.info-dialog .stat-grid {
+    gap: 0.4rem;
+    margin: 0.25rem 0;
+}
+
+.info-dialog .stat-item {
+    padding: 0.2rem;
+    background: white;
+}
+
+.info-dialog .stat-number {
+    font-size: 1.2rem;
+    line-height: 1.2;
+}
+
+.info-dialog .stat-label {
+    margin: 0;
+}
+
+.info-dialog :is(.no-achievements, .no-winners) {
+    margin: 0.25rem 0 0;
+    padding: 0.3rem;
+    color: #666;
+}
+
+.info-dialog .statistics-actions {
+    flex-flow: row;
+    gap: 0.4rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.info-dialog :is(#export-stats-btn, #import-stats-btn, #reset-stats-btn) {
+    flex: 1;
+    flex-direction: column;
+    gap: 0.1rem;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0.25rem;
+    font-size: 0.75rem;
+}
+
+/* Regeln: über die Nummer wählen, eine Regel pro Ansicht */
+.info-dialog .rules-section {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+}
+
+.info-dialog .rules-header,
+.info-dialog .rule-item,
+.info-dialog .rule-header .accordion-icon,
+.info-dialog .title-only .rule-content {
+    display: none;
+}
+
+.info-dialog .rule-nav {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.3rem;
+}
+
+.info-dialog .rule-nav button {
+    min-height: 36px;
+    background: #e9ecef;
+    color: #2c3e50;
+    border: 0;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.info-dialog .rules-accordion {
+    overflow-y: auto;
+}
+
+.info-dialog .rule-item.current {
+    display: block;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.info-dialog .rule-header {
+    padding: 0;
+    background: none;
+    color: #2c3e50;
+    font-size: 1.05em;
+    pointer-events: none;
+}
+
+.info-dialog .rule-number {
+    display: inline-flex;
+    width: 1.6em;
+    height: 1.6em;
+    margin-right: 0.3rem;
+}
+
+.info-dialog .rule-content {
+    max-height: none;
+    padding: 0.5rem 0 0;
+    background: none;
+}
+
+.info-dialog .rule-text {
+    line-height: inherit;
+}
+
+.info-dialog .rules-source {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+@media (max-height: 520px) {
+    .info-dialog {
+        font-size: 0.78rem;
+        line-height: 1.3;
+    }
+
+    .info-dialog .leaderboard-progress {
+        display: none;
+    }
+
+    .info-dialog .rules-section {
+        gap: 0.4rem;
+    }
+}
+
+/* Querformat: zwei Spalten */
+@media (max-height: 520px) and (orientation: landscape) {
+    .info-dialog {
+        width: min(100% - 1rem, 56rem);
+    }
+
+    .info-dialog #statistics-content {
+        display: grid;
+        grid-template: auto auto 1fr / repeat(2, minmax(0, 1fr));
+        gap: 0.4rem;
+    }
+
+    .info-dialog .statistics-content {
+        display: contents;
+    }
+
+    .info-dialog .stat-card.full-width {
+        grid-area: 1 / 2 / -1;
+        align-self: start;
+    }
+
+    .info-dialog .statistics-actions {
+        align-self: start;
+        margin: 0;
+    }
+
+    .info-dialog .rules-section {
+        grid-template: minmax(0, 1fr) auto / 11rem minmax(0, 1fr);
+        column-gap: 0.75rem;
+    }
+
+    .info-dialog .rule-nav {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        align-content: start;
+    }
+
+    .info-dialog .rules-accordion {
+        grid-area: 1 / 2 / 3;
+    }
+}
+
+/* Sehr kleine Bildschirme: Nebensächliches weglassen */
+@media (max-height: 520px) and (orientation: portrait), (max-height: 325px), (max-width: 350px) {
+    .info-dialog .time-stat br + small,
+    .info-dialog .achievement-item small,
+    .info-dialog .lead-info {
+        display: none;
+    }
+
+    .info-dialog .leaderboard-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .info-dialog .stat-card {
+        padding-block: 0.05rem;
+    }
+
+    .info-dialog .leaderboard-stats {
+        font-size: 0.7rem;
+        line-height: 1.1;
+    }
+
+    .info-dialog .rule-text {
+        font-size: 0.74rem;
+    }
+
+    .info-dialog .leaderboard-item,
+    .info-dialog .achievement-item {
+        margin-top: 0.15rem;
+        padding-block: 0.1rem;
+    }
+
+    .info-dialog .rule-content {
+        padding-top: 0.1rem;
+    }
+}
+
+/* ---------- Siegerehrung ---------- */
+.win-dialog {
+    position: fixed;
+    width: min(100% - 1rem, 26rem);
+    max-height: calc(100% - 1rem);
+    padding: 1.25rem;
+    overflow-y: auto;
+    text-align: center;
+}
+
+.win-dialog form {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+}
+
+.win-trophy {
+    color: #f1b80f;
+    font-size: 3.5rem;
+}
+
+.win-dialog h2 {
+    color: #2c3e50;
+    font-size: 1.6rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.win-ranking {
+    margin: 0.75rem 0;
+    list-style: none;
+}
+
+.win-ranking li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.75rem;
+    background: #f8f9fa;
+    border-radius: 8px;
+}
+
+.win-ranking li:first-child {
+    background: #ffeaa7;
+    font-weight: bold;
+}
+
+.win-ranking .player-color {
+    width: 18px;
+    height: 18px;
+}
+
+.win-ranking-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.win-summary {
+    color: #666;
+    font-size: 0.85rem;
+}
+
+.win-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.win-actions button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    background: linear-gradient(to right, #4CAF50, #45a049);
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    font-size: 1.05rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.win-actions [data-action="new-game"] {
+    background: linear-gradient(to right, #4a6491, #2c3e50);
+}
+
+@media (max-height: 420px) {
+    .win-dialog {
+        padding: 0.6rem 0.75rem;
+    }
+
+    .win-trophy {
+        display: none;
+    }
+
+    .win-dialog h2 {
+        font-size: 1.15rem;
+    }
+
+    .win-ranking {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.3rem;
+        margin: 0.4rem 0;
+    }
+
+    .win-ranking li {
+        margin: 0;
+        padding: 0.2rem 0.5rem;
+        font-size: 0.85rem;
+    }
+
+    .win-actions {
+        margin-top: 0.4rem;
+    }
+}

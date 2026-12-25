@@ -144,6 +144,13 @@
     gap: 10px;
 }
 
+/* Undo/Redo und Spielmenü neben dem Würfel: nur in der kompakten Ansicht (responsive.css) */
+.quick-actions,
+.game-menu,
+.rule-nav {
+    display: none;
+}
+
 /* Game Options */
 .game-options-content {
     display: flex;
@@ -151,7 +158,8 @@
     gap: 15px;
 }
 
-.game-options-content button {
+.game-options-content button,
+.game-menu button {
     padding: 15px 20px;
     font-size: 1rem;
     display: flex;
@@ -166,34 +174,42 @@
     text-align: left;
 }
 
-#restart-btn {
+[data-action="restart"] {
     background: linear-gradient(to right, #f44336, #d32f2f);
     color: white;
 }
 
-#restart-btn:hover:not(:disabled) {
+[data-action="restart"]:hover:not(:disabled) {
     background: linear-gradient(to right, #d32f2f, #c62828);
     transform: translateY(-2px);
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
 }
 
-#save-game-btn {
+[data-action="save"] {
     background: linear-gradient(to right, #2196F3, #1976D2);
     color: white;
 }
 
-#save-game-btn:hover:not(:disabled) {
+[data-action="save"]:hover:not(:disabled) {
     background: linear-gradient(to right, #1976D2, #1565C0);
     transform: translateY(-2px);
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
 }
 
-#load-game-btn {
+[data-action="load"] {
     background: linear-gradient(to right, #9C27B0, #7B1FA2);
     color: white;
 }
 
-#load-game-btn:hover:not(:disabled) {
+.game-options-content [data-action="sound"],
+.game-menu [data-action="sound"],
+.game-menu [data-action="stats"],
+.game-menu [data-action="rules"] {
+    background: linear-gradient(to right, #4a6491, #2c3e50);
+    color: white;
+}
+
+[data-action="load"]:hover:not(:disabled) {
     background: linear-gradient(to right, #7B1FA2, #6A1B9A);
     transform: translateY(-2px);
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);

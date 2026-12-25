@@ -4,6 +4,20 @@
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+    }
+}
+
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
@@ -96,9 +110,38 @@ h1 {
     gap: 15px;
 }
 
+.start-die {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 10px;
+    padding: 15px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+.start-die .player-color {
+    margin-bottom: 8px;
+}
+
+.start-die-name {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.start-die svg {
+    margin-bottom: 10px;
+}
+
+.start-die-value {
+    font-size: 0.9rem;
+    color: #666;
+}
+
 /* Schriftzug auf dem Brett */
 .board-title {
-    font-family: 'Dancing Script', cursive;
+    font-family: 'Dancing Script', 'Segoe Script', 'Snell Roundhand', cursive;
     font-weight: 700;
     fill: #4a6491;
     user-select: none;
@@ -169,7 +212,64 @@ h1 {
     margin-bottom: 30px;
 }
 
+.player-slot {
+    display: flex;
+    gap: 8px;
+}
+
+.player-type-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 125px;
+    padding: 0 12px;
+    background: #e3f2fd;
+    color: #0d47a1;
+    border: 2px solid #90caf9;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.player-type-btn.is-bot {
+    background: #eceff1;
+    color: #37474f;
+    border-color: #b0bec5;
+}
+
+.player-hint {
+    margin: -15px 0 25px;
+    color: #666;
+    font-size: 0.9rem;
+}
+
+#resume-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 0 auto 15px;
+    padding: 14px 30px;
+    background: linear-gradient(to right, #2196F3, #1976D2);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* Nur in der kompakten Ansicht: Am Desktop stehen die Regeln auf der Seite */
+.setup-rules-btn {
+    display: none;
+}
+
 .player-name-input {
+    flex: 1;
+    min-width: 0;
     padding: 15px;
     border: 2px solid #ddd;
     border-radius: 8px;
@@ -260,6 +360,12 @@ h1 {
     padding: 8px 15px;
     border-radius: 5px;
     background: rgba(255, 255, 255, 0.1);
+}
+
+button.footer-link {
+    border: 0;
+    font: inherit;
+    cursor: pointer;
 }
 
 .footer-link:hover {

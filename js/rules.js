@@ -86,7 +86,7 @@ export class Rules {
 
         rules.forEach((rule) => {
             const item = document.createElement('div');
-            item.className = 'rule-item';
+            item.className = `rule-item ${rule.content ? '' : 'title-only'}`;
 
             const contentHtml = rule.content ?
                 `<p class="rule-text">${rule.content}</p>` :
@@ -109,6 +109,18 @@ export class Rules {
             accordion.appendChild(item);
         });
 
+        // Im Dialog der kompakten Ansicht: Regel über ihre Nummer wählen
+        const nav = document.getElementById('rule-nav');
+        rules.forEach(({ number }) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = number;
+            button.setAttribute('aria-label', `Regel ${number}`);
+            button.addEventListener('click', () => this.showRule(number));
+            nav.append(button);
+        });
+        this.showRule(1);
+
         // Event Listener für Regeln-Akkordeon
         const headers = document.querySelectorAll('.rule-header');
         headers.forEach(header => {
@@ -125,5 +137,12 @@ export class Rules {
                 }
             });
         });
+    }
+
+    showRule(number) {
+        document.querySelectorAll('.rule-item').forEach((item, index) =>
+            item.classList.toggle('current', index + 1 === number));
+        document.querySelectorAll('#rule-nav button').forEach((button, index) =>
+            button.setAttribute('aria-pressed', index + 1 === number));
     }
 }

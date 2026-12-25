@@ -1,10 +1,15 @@
+import { escapeHtml } from './utils.js';
+
+const COLOR_NAMES = ['Blau', 'Rot', 'Gelb', 'Grün'];
+
 export class PlayerManager {
     constructor(game) {
         this.game = game;
 
         // Spieleranzahl (2-4)
-        this.playerCount = 4;
-        this.playerNames = ['Spieler 1 (Blau)', 'Spieler 2 (Rot)', 'Spieler 3 (Gelb)', 'Spieler 4 (Grün)'];
+        this.playerCount = game.settings.playerCount;
+        this.bots = [...game.settings.bots];
+        this.playerNames = game.settings.playerNames ?? this.bots.map((isBot, index) => this.getDefaultName(index, isBot));
 
         // Spieler-Array wird später basierend auf der Auswahl initialisiert
         this.players = [];
@@ -40,6 +45,7 @@ export class PlayerManager {
             this.players.push({
                 id: config.playerIds[i],
                 name: this.playerNames[i],
+                isBot: this.bots[i],
                 color: config.colors[i],
                 position: config.positions[i],
                 startRoll: 0,
@@ -76,8 +82,52 @@ export class PlayerManager {
         });
     }
 
-    updatePlayerNameInputs() {
+    getDefaultName(index, isBot) {
+        return `${isBot ? 'Computer' : `Spieler ${index + 1}`} (${COLOR_NAMES[index]})`;
+    }
+
+    toggleBot(index) {
+        const wasBot = this.bots[index];
+        this.bots[index] = !wasBot;
+
+        // Selbst gewählte Namen bleiben erhalten
+        const name = this.playerNames[index].trim();
+        if (name === '' || name === this.getDefaultName(index, wasBot)) {
+            this.playerNames[index] = this.getDefaultName(index, !wasBot);
+        }
+        this.updateSetup();
+    }
+
+    // Spieler der laufenden (eventuell geladenen) Partie in "Spiel einrichten" übernehmen
+    adoptPlayers() {
+        this.players.forEach((player, index) => {
+            this.playerNames[index] = player.name;
+            this.bots[index] = Boolean(player.isBot);
+        });
+        this.playerCount = this.players.length;
+        this.updateSetup();
+    }
+
+    saveSetup() {
+        this.game.settings.save({ playerCount: this.playerCount, playerNames: this.playerNames, bots: this.bots });
+    }
+
+    // Eingaben unter "Spiel einrichten" an die aktuelle Auswahl anpassen
+    updateSetup() {
         const playerCount = this.playerCount;
+
+        document.querySelectorAll('.player-count-btn').forEach(btn =>
+            btn.classList.toggle('selected', parseInt(btn.dataset.count) === playerCount));
+
+        document.querySelectorAll('.player-type-btn').forEach((btn, i) => {
+            const label = this.bots[i] ? 'Computer' : 'Mensch';
+            btn.disabled = i >= playerCount;
+            btn.classList.toggle('is-bot', this.bots[i]);
+            btn.title = `${label} – zum Wechseln antippen`;
+            btn.setAttribute('aria-label', `Spieler ${i + 1}: ${btn.title}`);
+            btn.innerHTML = `<i class="fas ${this.bots[i] ? 'fa-robot' : 'fa-user'}"></i> <span>${label}</span>`;
+        });
+
         for (let i = 0; i < 4; i++) {
             const input = document.getElementById(`player${i + 1}-name`);
             if (i < playerCount) {
@@ -106,7 +156,7 @@ export class PlayerManager {
             playerEl.innerHTML = `
                 <div class="player-color" style="background:${player.color}"></div>
                 <div class="player-details">
-                    <div class="player-name">${player.name}</div>
+                    <div class="player-name">${player.isBot ? '<i class="fas fa-robot"></i> ' : ''}${escapeHtml(player.name)}</div>
                     <div class="player-stats">
                         <span><i class="fas fa-flag-checkered"></i> ${piecesInGoal}</span>
                         <span><i class="fas fa-chess-board"></i> ${piecesOnBoard}</span>
@@ -120,8 +170,6 @@ export class PlayerManager {
 
     reset() {
         this.players = [];
-        this.playerNames = ['Spieler 1 (Blau)', 'Spieler 2 (Rot)', 'Spieler 3 (Gelb)', 'Spieler 4 (Grün)'];
-        this.playerCount = 4;
         this.playerPaths = {};
     }
 }

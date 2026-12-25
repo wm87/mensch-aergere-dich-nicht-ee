@@ -10,11 +10,12 @@
 
 /* 3D Dice Styling */
 .dice-3d {
-    width: 100px;
-    height: 100px;
+    --dice-size: 100px;
+    width: var(--dice-size);
+    height: var(--dice-size);
     position: relative;
     transform-style: preserve-3d;
-    transition: transform 1s;
+    transition: transform 0.35s;
     cursor: pointer;
 }
 
@@ -23,7 +24,7 @@
     width: 100%;
     height: 100%;
     background: white;
-    border-radius: 15px;
+    border-radius: calc(var(--dice-size) * 0.15);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -34,47 +35,47 @@
 }
 
 .dice-3d .face-1 {
-    transform: translateZ(50px);
+    transform: translateZ(calc(var(--dice-size) / 2));
 }
 
 .dice-3d .face-2 {
-    transform: rotateY(90deg) translateZ(50px);
+    transform: rotateY(90deg) translateZ(calc(var(--dice-size) / 2));
 }
 
 .dice-3d .face-3 {
-    transform: rotateX(90deg) translateZ(50px);
+    transform: rotateX(90deg) translateZ(calc(var(--dice-size) / 2));
 }
 
 .dice-3d .face-4 {
-    transform: rotateX(-90deg) translateZ(50px);
+    transform: rotateX(-90deg) translateZ(calc(var(--dice-size) / 2));
 }
 
 .dice-3d .face-5 {
-    transform: rotateY(-90deg) translateZ(50px);
+    transform: rotateY(-90deg) translateZ(calc(var(--dice-size) / 2));
 }
 
 .dice-3d .face-6 {
-    transform: rotateY(180deg) translateZ(50px);
+    transform: rotateY(180deg) translateZ(calc(var(--dice-size) / 2));
 }
 
 .face-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    width: 70px;
-    height: 70px;
-    gap: 5px;
+    width: 70%;
+    height: 70%;
+    gap: 5%;
 }
 
 .dot {
-    width: 18px;
-    height: 18px;
+    width: calc(var(--dice-size) * 0.18);
+    height: calc(var(--dice-size) * 0.18);
     background: #333;
     border-radius: 50%;
 }
 
 .dice-3d.rolling {
-    animation: rollDice 0.8s ease-out;
+    animation: rollDice var(--roll-time, 0.8s) ease-out;
 }
 
 @keyframes rollDice {

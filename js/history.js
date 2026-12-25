@@ -2,10 +2,11 @@ export class HistoryManager {
     constructor(game) {
         this.game = game;
 
-        // History für Rückgängig/Wiederholen
+        // History für Rückgängig/Wiederholen:
+        // je Zug der Zustand direkt nach dem Wurf, am Ende der aktuelle Zustand
         this.history = [];
         this.historyIndex = -1;
-        this.maxHistoryLength = 20; // Reduziert für bessere Performance
+        this.maxHistoryLength = 20; // Anzahl der Züge, die zurückgenommen werden können
     }
 
     resetHistory() {
@@ -14,14 +15,19 @@ export class HistoryManager {
         this.updateHistoryButtons();
     }
 
-    // Spielzustand speichern
-    saveState() {
-        if (this.historyIndex < this.history.length - 1) {
-            this.history = this.history.slice(0, this.historyIndex + 1);
+    // Spielzustand speichern. mustChoosePiece: gewürfelt, Figur noch nicht gewählt.
+    // Nur solche Zustände bleiben erhalten; Zwischenstände (vor dem Wurf, Fehlwürfe)
+    // werden ersetzt, damit Undo/Redo keinen neuen Wurf ermöglicht.
+    saveState(mustChoosePiece = false) {
+        this.history = this.history.slice(0, this.historyIndex + 1);
+
+        if (this.history.length > 0 && !this.history[this.history.length - 1].mustChoosePiece) {
+            this.history.pop();
         }
 
         // Minimalen Zustand speichern
         const state = {
+            mustChoosePiece,
             players: JSON.parse(JSON.stringify(this.game.players.players)),
             pieces: JSON.parse(JSON.stringify(this.game.pieces)),
             statistics: JSON.parse(JSON.stringify(this.game.stats.statistics)),
@@ -44,15 +50,16 @@ export class HistoryManager {
         }
 
         this.history.push(state);
-        this.historyIndex++;
 
-        // History-Länge begrenzen
-        if (this.history.length > this.maxHistoryLength) {
+        // History-Länge begrenzen (+ 1 für den aktuellen Zustand)
+        if (this.history.length > this.maxHistoryLength + 1) {
             this.history.shift();
-            this.historyIndex--;
         }
 
+        this.historyIndex = this.history.length - 1;
+
         this.updateHistoryButtons();
+        this.game.saveLoad.autoSave();
     }
 
     // Spielzustand laden
@@ -71,9 +78,8 @@ export class HistoryManager {
         this.game.mandatoryMoveFromHome = state.mandatoryMoveFromHome;
         this.game.lastMoveWasMandatory = state.lastMoveWasMandatory;
 
-        // PlayerCount, playerPaths müssen auch geladen werden
         this.game.players.playerCount = state.playerCount;
-        this.game.players.playerPaths = state.playerPaths || {};
+        this.game.players.createPlayerPaths();
 
         // Spielzeit-String zurück in Date-Objekt konvertieren
         if (this.game.stats.statistics.gameStartTime && typeof this.game.stats.statistics.gameStartTime === 'string') {
@@ -87,11 +93,8 @@ export class HistoryManager {
         this.game.ui.updateStatus(this.game.ui.getStatusMessage());
         this.game.stats.updateStatistics();
 
+        this.game.resumeTurn();
         this.updateHistoryButtons();
-
-        if (this.game.gameState === 'playing') {
-            document.getElementById('roll-btn').disabled = this.game.hasMovedThisTurn;
-        }
     }
 
     // Alle Spielsteine aktualisieren
@@ -113,11 +116,14 @@ export class HistoryManager {
 
     // History-Buttons aktualisieren
     updateHistoryButtons() {
-        const undoBtn = document.getElementById('undo-btn');
-        const redoBtn = document.getElementById('redo-btn');
+        // Während Würfelanimation und Spielerwechsel gesperrt
+        const isBusy = Boolean(this.game.pendingAction);
 
-        undoBtn.disabled = this.historyIndex <= 0;
-        redoBtn.disabled = this.historyIndex >= this.history.length - 1;
+        const canUndo = !isBusy && this.historyIndex > 0;
+        const canRedo = !isBusy && this.historyIndex < this.history.length - 1;
+
+        document.querySelectorAll('[data-history="undo"]').forEach(btn => btn.disabled = !canUndo);
+        document.querySelectorAll('[data-history="redo"]').forEach(btn => btn.disabled = !canRedo);
     }
 
     // Rückgängig machen
@@ -126,7 +132,7 @@ export class HistoryManager {
             this.historyIndex--;
             const state = this.history[this.historyIndex];
             this.loadState(state);
-            this.game.ui.updateStatus("Zug rückgängig gemacht.", 'info');
+            this.game.ui.prependStatus("Zug rückgängig gemacht.", 'info');
         }
     }
 
@@ -136,7 +142,7 @@ export class HistoryManager {
             this.historyIndex++;
             const state = this.history[this.historyIndex];
             this.loadState(state);
-            this.game.ui.updateStatus("Zug wiederholt.", 'info');
+            this.game.ui.prependStatus("Zug wiederholt.", 'info');
         }
     }
 }

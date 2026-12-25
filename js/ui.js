@@ -71,6 +71,21 @@ export class UI {
         }
     }
 
+    // Meldung voranstellen, damit der Hinweis zum nächsten Schritt sichtbar bleibt
+    prependStatus(message, type = 'info') {
+        const currentStatus = document.getElementById('game-status').textContent.trim();
+        this.updateStatus(`${message} ${currentStatus}`, type);
+    }
+
+    // Zwischen Spielerauswahl und Spielfeld wechseln
+    // (body.in-game steuert das kompakte Layout auf kleinen Bildschirmen)
+    showGameView(isInGame) {
+        document.body.classList.toggle('in-game', isInGame);
+        document.getElementById('player-selection').style.display = isInGame ? 'none' : 'block';
+        document.querySelector('.main-layout').style.display = isInGame ? 'grid' : 'none';
+        window.scrollTo(0, 0);
+    }
+
     updateRollCounter() {
         const counter = document.getElementById('roll-counter');
         counter.textContent = `Würfe: ${this.game.rollsThisTurn}/${this.game.maxRolls}`;
@@ -98,12 +113,9 @@ export class UI {
         }
 
         const player = this.game.currentPlayer;
-        const hasPiecesOnBoardOrGoal = this.game.pieces.some(p =>
-            p.playerId === player.id && !p.isHome
-        );
 
         if (this.game.diceValue === 0) {
-            return `${player.name} ist am Zug. ${!hasPiecesOnBoardOrGoal ? 'Regel 2: 3 Würfe möglich um eine 6 zu würfeln' : 'Regel 6: 1 Wurf möglich'}`;
+            return `${player.name} ist am Zug. ${this.game.getMaxRolls(player.id) === 3 ? 'Regel 2: 3 Würfe für eine 6' : 'Regel 6: 1 Wurf möglich'}`;
         }
 
         return `${player.name} hat ${this.game.diceValue} gewürfelt. ${this.game.hasMovedThisTurn ? 'Bitte ziehen.' : 'Wähle eine Figur.'}`;

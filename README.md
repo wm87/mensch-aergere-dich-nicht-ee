@@ -5,6 +5,8 @@
 
 # 🎲 Mensch ärgere Dich nicht – Extended-Edition
 
+**▶️ [Jetzt kostenlos spielen](https://wm87.github.io/mensch-aergere-dich-nicht-ee/)** – im Browser, ohne Anmeldung, auch offline
+
 ## 📑 Inhaltsverzeichnis
 
 * [Projektübersicht](#-projektübersicht)
@@ -52,8 +54,7 @@ Das Projekt demonstriert fortgeschrittene Frontend-Entwicklung mit besonderem Fo
 
 * Regelquelle: **ASTA Uni Bremen**
 * Inspiration: Klassisches Brettspiel von *Josef Friedrich Schmidt (1914)*
-* Icons: Font Awesome 6.4.0
-* Schriftart: Google Fonts – *Dancing Script*
+* Icons: eigene SVG-Symbole ([css/icons.css](css/icons.css))
 
 ---
 
@@ -63,13 +64,15 @@ Das Projekt demonstriert fortgeschrittene Frontend-Entwicklung mit besonderem Fo
 
 * ✅ Vollständige Implementierung aller **16 offiziellen Turnierregeln**
 * ✅ **2–4 Spieler-Modus** mit dynamischer Spielfeldanpassung
+* ✅ **Computergegner**: jeder Platz wahlweise Mensch oder Computer
 * ✅ **3D-Würfelsimulation** mit realistischer Physik-Animation
 * ✅ Automatische Regelprüfung (Schlagpflicht, Startpflicht, Zugpflicht)
 * ✅ Erweiterte Spielsteuerung mit **Undo/Redo-Funktion**
 
 ### 💾 Datenpersistenz
 
-* 🔄 Automatische Spielstandspeicherung in **5 Slots**
+* 🔄 Laufendes Spiel wird **automatisch gesichert** und lässt sich nach dem Schließen fortsetzen
+* 💾 Zusätzlich **5 Speicherplätze** für eigene Spielstände
 * 📊 Detaillierte Statistiken pro Spieler und global
 * ⏱️ Echtzeit-Spielzeit-Tracking mit Leaderboard
 * 📈 Historische Gewinnerdaten mit Rangliste
@@ -79,13 +82,16 @@ Das Projekt demonstriert fortgeschrittene Frontend-Entwicklung mit besonderem Fo
 * 📱 Vollständig **responsive** für Desktop, Tablet und Smartphone
 * 🎯 Intuitive Bedienung mit visuellen Hilfen
 * 🔍 Interaktive Regelanzeige (Akkordeon-System)
+* 🏆 Siegerehrung mit Platzierungen und **Revanche** auf Knopfdruck
+* 🔊 Spielgeräusche, direkt im Browser erzeugt und abschaltbar
+* 📲 Als **App installierbar** und **offline spielbar**
 * 🎨 Visuelles Feedback (z. B. Konfetti-Animation bei Spielende, farbige Highlights)
 
 ### ⚙️ Technische Features
 
 * ♻️ Zug-History mit **bis zu 20 Schritten Undo/Redo**
 * 💡 Automatische Pflichtzug-Erkennung
-* 🎪 Interaktive Spielfiguren (Hover, Auswahl, Animationen)
+* 🎪 Interaktive Spielfiguren (Hover, Auswahl, Zug Feld für Feld)
 * 📖 Dynamische Spieler-Informationsanzeige
 
 ---
@@ -99,36 +105,50 @@ Das Projekt demonstriert fortgeschrittene Frontend-Entwicklung mit besonderem Fo
 | **Vanilla JavaScript** | Spiel-Logik, State-Management, Event-Handling             |
 | **SVG**                | Dynamisches, skalierbares Spielfeld                       |
 | **LocalStorage API**   | Persistenz von Spielständen & Statistiken                 |
-| **Font Awesome**       | Icons zur UX-Verbesserung                                 |
-| **Google Fonts**       | Typografie (Dancing Script für den Spieltitel)            |
+| **Web Audio API**      | Spielgeräusche ohne Audiodateien                          |
+| **Service Worker**     | Offline-Modus und Installation als App                    |
+| **GitHub Actions**     | Prüfung und Veröffentlichung auf GitHub Pages             |
 
 ---
 
 ## 📁 Projektstruktur
 
 ```text
-.                                                                                                                                                                                                                  
-├── README.md
-├── assets
-│   └── screenshot.png
+.
+├── .github/workflows
+│   └── deploy.yml            Veröffentlichung auf GitHub Pages
+├── assets                    App-Symbole, Screenshot
 ├── css
 │   ├── accordions.css
 │   ├── board.css
+│   ├── dialogs.css           Statistik/Regeln (kompakt), Siegerehrung
 │   ├── dice.css
+│   ├── icons.css
 │   ├── main.css
 │   └── responsive.css
+├── js
+│   ├── board.js
+│   ├── bot.js                Computergegner
+│   ├── dice.js
+│   ├── game.js
+│   ├── history.js
+│   ├── info-dialog.js
+│   ├── main.js
+│   ├── players.js
+│   ├── rules.js
+│   ├── save-load.js
+│   ├── settings.js           Einstellungen
+│   ├── sound.js              Spielgeräusche
+│   ├── stats.js
+│   ├── ui.js
+│   ├── utils.js
+│   └── win-dialog.js
+├── scripts
+│   └── build_site.py         Prüft das Projekt und stellt _site zusammen
 ├── index.html
-└── js
-    ├── board.js
-    ├── dice.js
-    ├── game.js
-    ├── history.js
-    ├── main.js
-    ├── players.js
-    ├── rules.js
-    ├── save-load.js
-    ├── stats.js
-    └── ui.js
+├── manifest.webmanifest
+├── README.md
+└── sw.js                     Offline-Modus
 ```
 
 ### Architektur-Module
@@ -154,15 +174,21 @@ Das Projekt demonstriert fortgeschrittene Frontend-Entwicklung mit besonderem Fo
 ```javascript
 // Pflichtzug-Erkennung
 getMandatoryMoves(possibleMoves, playerId) {
+    const hasPiecesAtHome = this.pieces.some(p => p.playerId === playerId && p.isHome);
+
+    // Regel 4: Figur aus der Ecke setzen, Regel 5: Startfeld frei machen
+    const startFieldMoves = possibleMoves.filter(move =>
+        move.fromHome || (hasPiecesAtHome && move.piece.pathIndex === 0)
+    );
+
+    // Regel 10: Schlagen geht vor, doppelte Pflicht (10 + 4 oder 10 + 5) vor einfacher
     const captureMoves = possibleMoves.filter(move => move.wouldCapture);
-    if (captureMoves.length > 0) return captureMoves;
-    
-    if (this.diceValue === 6) {
-        const homeMoves = possibleMoves.filter(move => move.fromHome);
-        if (homeMoves.length > 0) return homeMoves;
+    if (captureMoves.length > 0) {
+        const doubleDutyMoves = captureMoves.filter(move => startFieldMoves.includes(move));
+        return doubleDutyMoves.length > 0 ? doubleDutyMoves : captureMoves;
     }
-    
-    return [];
+
+    return startFieldMoves;
 }
 ```
 
@@ -172,6 +198,7 @@ getMandatoryMoves(possibleMoves, playerId) {
 * CSS Grid & Flexbox für komplexe Layouts
 * Breakpoints bei **1024px** und **768px**
 * Touch-optimierte Steuerelemente für mobile Geräte
+* Kompakte Ansicht unter 1024px: Spieleinrichtung sowie Brett, Würfel, Undo/Redo, Spielmenü (Speichern, Laden, Statistik, Regeln, Ton, Neustart), Status und Spieler jeweils ohne Scrollen auf einem Bildschirm (Hoch- und Querformat)
 
 ---
 
@@ -186,14 +213,24 @@ git clone https://github.com/wm87/mensch-aergere-dich-nicht-ee.git
 # 2. In Projektordner wechseln
 cd mensch-aergere-dich-nicht-ee
 
-# 3. index.html im Browser öffnen
+# 3. Lokalen Webserver starten (ES-Module laufen nicht direkt aus dem Dateisystem)
+python -m http.server 8000
+
+# 4. http://localhost:8000 im Browser öffnen
 ```
+
+### Veröffentlichung auf GitHub Pages
+
+1. Im Repository unter **Settings → Pages → Source** einmalig **GitHub Actions** wählen.
+2. Jeder Push auf `main` startet den Workflow [deploy.yml](.github/workflows/deploy.yml): Er prüft das Projekt und veröffentlicht es.
+
+Neue Dateien in `css/`, `js/` oder neue App-Symbole müssen auch in der Liste `FILES` in [sw.js](sw.js) stehen, sonst bricht der Workflow mit einem Hinweis ab. Lokal prüfen: `python scripts/build_site.py`
 
 ### Anforderungen
 
-* Moderner Browser (Chrome 90+, Firefox 88+, Safari 14+)
+* Aktueller Browser (Chrome/Edge ab 114, Firefox ab 125, Safari ab 17)
 * JavaScript aktiviert
-* Empfohlene Auflösung: **≥ 1024px** (voll mobilfähig)
+* Handy, Tablet oder Desktop
 
 ---
 
@@ -221,9 +258,8 @@ cd mensch-aergere-dich-nicht-ee
 
 ## 🔖 Mögliche Erweiterungen
 
-* KI-Gegner implementieren
-* vorgebene Zeit pro Spieler
-* Soundeffekte für Schläge und Gewinn
+* Online-Partien zwischen verschiedenen Geräten (benötigt einen Server)
+* vorgegebene Zeit pro Spieler
 
 ---
 

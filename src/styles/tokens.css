@@ -10,8 +10,9 @@
     --muted: #67645c;
     --line: #17171a1f;
 
-    /* DIN, die Schrift der Schilder: auf jedem Gerät in einer Fassung vorhanden, nichts wird geladen */
-    --font: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+    /* Schmale Schriften, die schon auf dem Gerät sind: Windows, Apple, Linux, Android. Nichts wird geladen.
+       Das Layout muss auch mit der normal breiten Ersatzschrift am Ende passen. */
+    --font: Bahnschrift, "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Arial Narrow", sans-serif;
 
     --radius: 1.1rem;
     --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
